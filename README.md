@@ -138,9 +138,9 @@ make down
 
 Running the projects together showed these gaps. Each is a change in one project, not in this demo.
 
-- **The person's identity stops at the planner.** visado sees the planner, not alice. Carrying alice through needs an RFC 8693 token with `act`, and omega's `POST /v1/token/exchange` issues one, but visado accepts an `act` token only from a caller that proves key possession (DPoP with `cnf.jkt`, or WIT + WPT), and treats it as an OAuth access token, which needs `client_id` or `azp`. omega's exchanged tokens carry neither.
-- **laissez does not ask omega.** Its policy is a local TOML table. laissez's design notes plan RFC 8693 token exchange against omega for v0.2; asking omega's PDP at CONNECT is not planned yet.
-- **Trust bundles are files read once.** visado and laissez read omega's bundles at startup (a setup job fetches them), so an omega key rotation needs a restart. portero fetches omega's JWKS by URL and refreshes it.
+- **The person's identity stops at the planner.** visado sees the planner, not alice. Carrying alice through needs a delegation token, and omega issues one from `POST /v1/token/exchange` and the ID-JAG grant, but with `sub` = agent and `act.sub` = user, the reverse of RFC 8693 §4.1. visado follows the RFC, checks that `act.sub` is the caller, and takes the caller from `client_id` or `azp`, which omega's tokens do not carry ([dyokto/omega#269](https://github.com/dyokto/omega/issues/269)).
+- **laissez does not ask omega.** Its policy is a local TOML table ([dyokto/laissez#12](https://github.com/dyokto/laissez/issues/12)). laissez's design notes plan RFC 8693 token exchange against omega for v0.2.
+- **Trust bundles are files read once.** visado and laissez read omega's bundles at startup (a setup job fetches them), so an omega key rotation needs a restart ([dyokto/visado#70](https://github.com/dyokto/visado/issues/70), [dyokto/laissez#11](https://github.com/dyokto/laissez/issues/11)). portero fetches omega's JWKS by URL and refreshes it.
 - **portero cannot use omega's AuthZEN discovery here.** omega's `/.well-known/authzen-configuration` names its `--issuer-url` as the PDP, which is not the address portero reaches it on, so portero runs with `discovery = false`.
 - **The two PEPs name things differently.** portero sends `Spiffe::"<id>"` and `route::"<template>"`, visado sends `agent::"<id>"` and `http_resource::"<url>"`. One Cedar policy set has to speak both, and only `Spiffe` principals get omega's domain membership.
 
