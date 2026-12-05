@@ -45,6 +45,7 @@ func runSetup() error {
 	for name, path := range map[string]string{
 		"spiffe-bundle.json":    "/v1/spiffe-bundle",
 		"omega-x509-bundle.pem": "/v1/bundle",
+		"omega-jwks.json":       "/v1/jwt/bundle",
 	} {
 		body, err := get(omega + path)
 		if err != nil {
