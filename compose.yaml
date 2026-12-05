@@ -20,15 +20,15 @@ x-apps: &apps
   image: dyokto-demo/apps:local
 
 x-omega-image: &omega-image
-  image: dyokto-demo/omega:v0.16.0
+  image: dyokto-demo/omega:v0.17.0
 
 services:
   # ---- identity and decisions -------------------------------------------------
   omega:
     <<: *omega-image
-    # omega v0.16.0, built from its tag with omega's own Dockerfile.
+    # omega v0.17.0, built from its tag with omega's own Dockerfile.
     build:
-      context: https://github.com/dyokto/omega.git#3e0dce74e8f294cefe12c7a63301a999489d644f
+      context: https://github.com/dyokto/omega.git#ac1860165a1a0c34bceb332eaf684b38e445173f
     user: "0:0"
     command:
       - server

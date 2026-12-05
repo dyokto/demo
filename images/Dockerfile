@@ -3,7 +3,7 @@
 # Images for the demo. dyokto projects come from their signed GitHub releases,
 # pinned by version and SHA-256 per architecture (the digests GitHub records
 # for each release asset); omega has no dyokto release binary yet, so compose
-# builds it from its v0.16.0 tag with omega's own Dockerfile.
+# builds it from its v0.17.0 tag with omega's own Dockerfile.
 
 ARG GO_IMAGE=golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280
 ARG ALPINE_IMAGE=alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
