@@ -1,0 +1,55 @@
+#!/usr/bin/env bash
+# ask PERSON PATH: send PERSON's request for PATH through the stack and print
+# what each hop decided.
+#
+#   ./scripts/ask alice /github/dyokto/laissez
+#   ./scripts/ask bob   /github/dyokto/laissez
+#   ./scripts/ask nobody /github/dyokto/laissez     # no token at all
+#
+# Runs on the host against the published ports (Envoy's edge on :8000, omega
+# on :8080) after `make up`. Needs curl and jq.
+#
+# PERSON gets a JWT-SVID straight from omega's open development endpoint; in a
+# deployment people sign in through omega's OIDC federation instead.
+set -euo pipefail
+
+person=${1:?usage: ask PERSON PATH}
+path=${2:?usage: ask PERSON PATH}
+EDGE=${EDGE:-http://127.0.0.1:8000}
+OMEGA=${OMEGA:-http://127.0.0.1:8080}
+
+auth=()
+if [[ $person != nobody ]]; then
+  token=$(curl -fsS -X POST "$OMEGA/v1/svid/jwt" -H 'Content-Type: application/json' \
+    -d "{\"spiffe_id\":\"spiffe://omega.local/humans/$person\",\"audience\":[\"http://planner.omega.local\"],\"ttl_seconds\":300}" |
+    jq -r .token)
+  auth=(-H "Authorization: Bearer $token")
+fi
+
+body=$(mktemp)
+trap 'rm -f "$body"' EXIT
+status=$(curl -sS -o "$body" -w '%{http_code}' "${auth[@]}" "$EDGE$path")
+
+if [[ $status == 2* ]]; then color='\033[32m'; else color='\033[38;5;202m'; fi
+printf "${color}HTTP %s\033[0m\n" "$status"
+
+# One line per hop that saw the request.
+jq -r --arg status "$status" '
+  def row(who; verdict; detail): "  \(who | . + "        " | .[:8]) \(verdict | . + "        " | .[:8]) \(detail)";
+  if has("planner") | not then
+    row("portero"; "denied"; .error)
+  else
+    row("portero"; "let in"; .planner.asked_by),
+    if .denied_by == "visado" then
+      row("visado"; "denied"; "\(.coder.error): \(.planner.spiffe_id) may not ask the coder for this")
+    else
+      row("visado"; "vouched"; "\(.coder.txn_token.tctx.agent) (Txn-Token, scope \(.coder.txn_token.scope))"),
+      if .coder.denied_by == "laissez" then
+        row("laissez"; "denied"; "CONNECT \(.coder.egress_url | sub("^https://"; "") | sub("/.*"; "")):443 is not in the coder'"'"'s policy")
+      elif .coder.github then
+        row("laissez"; "minted"; "\(.coder.github.authorization_seen_by_gh) -> \(.coder.github.host)\(.coder.github.path)")
+      else
+        row("coder"; $status; (.coder.error // "-"))
+      end
+    end
+  end' "$body" 2>/dev/null || sed 's/^/  /' "$body"

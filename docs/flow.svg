@@ -1,0 +1,90 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 560" width="920" height="560" role="img" aria-labelledby="t d">
+  <title id="t">One request through the dyokto stack</title>
+  <desc id="d">alice calls the planner through Envoy and portero, the planner calls the coder through Envoy and visado, the coder calls GitHub through laissez. portero and visado ask omega's AuthZEN PDP; omega issues every SVID; laissez trusts omega's trust bundle; mustbreak tests omega's PDP and the edge.</desc>
+  <style>
+    svg { --ink: #121214; --paper: #F4F1EA; --stamp: #FF5B14; --muted: #6B6760; }
+    @media (prefers-color-scheme: dark) {
+      svg { --ink: #ECE7DF; --paper: #121214; --muted: #9A958D; }
+    }
+    .bg { fill: var(--paper); }
+    text { font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif; fill: var(--ink); }
+    .mono { font-family: ui-monospace, "JetBrains Mono", Menlo, monospace; }
+    .name { font-size: 16px; font-weight: 600; }
+    .sub { font-size: 12px; fill: var(--muted); }
+    .label { font-size: 12px; fill: var(--muted); }
+    .hop { fill: none; stroke: var(--ink); stroke-width: 1.5; }
+    .gate { fill: none; stroke: var(--stamp); stroke-width: 2.5; }
+    .omega { fill: none; stroke: var(--ink); stroke-width: 2.5; }
+    .flow { stroke: var(--ink); stroke-width: 1.5; fill: none; marker-end: url(#arrow); }
+    .ask { stroke: var(--stamp); stroke-width: 1.5; stroke-dasharray: 6 4; fill: none; marker-end: url(#arrow-stamp); }
+    .issue { stroke: var(--muted); stroke-width: 1.2; fill: none; marker-end: url(#arrow-muted); }
+    .trust { stroke: var(--muted); stroke-width: 1.2; stroke-dasharray: 2 4; fill: none; }
+    .stamp { fill: var(--stamp); }
+    .stamp-text { fill: #FFFFFF; font-size: 10px; font-weight: 700; }
+    .ah { fill: var(--ink); } .ah-stamp { fill: var(--stamp); } .ah-muted { fill: var(--muted); }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="arrow-stamp" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-stamp" d="M0,0 L10,5 L0,10 z"/></marker>
+    <marker id="arrow-muted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="ah-muted" d="M0,0 L10,5 L0,10 z"/></marker>
+  </defs>
+  <rect class="bg" width="920" height="560"/>
+
+  <!-- the request path -->
+  <rect class="hop" x="180" y="24" width="240" height="46" rx="6"/>
+  <text class="name" x="196" y="52">alice</text><text class="sub" x="250" y="52">a person</text>
+
+  <rect class="gate" x="180" y="98" width="240" height="46" rx="2"/>
+  <text class="name" x="196" y="126">portero</text><text class="sub" x="270" y="126">Envoy edge, ext_authz</text>
+
+  <rect class="hop" x="180" y="172" width="240" height="46" rx="6"/>
+  <text class="name" x="196" y="200">planner</text><text class="sub" x="268" y="200">agent</text>
+
+  <rect class="gate" x="180" y="246" width="240" height="46" rx="2"/>
+  <text class="name" x="196" y="274">visado</text><text class="sub" x="262" y="274">Envoy mesh, ext_authz</text>
+
+  <rect class="hop" x="180" y="320" width="240" height="46" rx="6"/>
+  <text class="name" x="196" y="348">coder</text><text class="sub" x="250" y="348">agent</text>
+
+  <rect class="gate" x="180" y="394" width="240" height="46" rx="2"/>
+  <text class="name" x="196" y="422">laissez</text><text class="sub" x="264" y="422">egress proxy</text>
+
+  <rect class="hop" x="180" y="468" width="240" height="46" rx="6"/>
+  <text class="name" x="196" y="496">GitHub</text><text class="sub" x="258" y="496">a fake, on loopback</text>
+
+  <path class="flow" d="M300,70 V96"/><text class="label mono" x="310" y="88">JWT-SVID</text>
+  <path class="flow" d="M300,144 V170"/><text class="label mono" x="310" y="162">X-Portero-Subject</text>
+  <path class="flow" d="M300,218 V244"/><text class="label mono" x="310" y="236">JWT-SVID</text>
+  <path class="flow" d="M300,292 V318"/><text class="label mono" x="310" y="310">Txn-Token</text>
+  <path class="flow" d="M300,366 V392"/><text class="label mono" x="310" y="384">X.509-SVID, mTLS</text>
+  <path class="flow" d="M300,440 V466"/><text class="label mono" x="310" y="458">minted GitHub token</text>
+
+  <!-- what each checkpoint checks -->
+  <text class="label" x="168" y="118" text-anchor="end">who is asking?</text>
+  <text class="label" x="168" y="266" text-anchor="end">may this agent</text>
+  <text class="label" x="168" y="281" text-anchor="end">ask that one?</text>
+  <text class="label" x="168" y="414" text-anchor="end">may it go there,</text>
+  <text class="label" x="168" y="429" text-anchor="end">with what?</text>
+
+  <!-- omega -->
+  <rect class="omega" x="600" y="98" width="290" height="268" rx="8"/>
+  <text class="name" x="620" y="130" style="font-size:20px">omega</text>
+  <rect class="stamp" x="852" y="110" width="22" height="22"/>
+  <text class="stamp-text" x="863" y="125" text-anchor="middle">28</text>
+  <text class="sub" x="620" y="158" style="font-size:13px">SPIFFE issuer for every identity</text>
+  <text class="sub" x="620" y="178" style="font-size:13px">AuthZEN 1.0 PDP, Cedar policies</text>
+  <text class="sub" x="620" y="198" style="font-size:13px">one hash-chained audit log</text>
+
+  <path class="ask" d="M420,121 H598"/><text class="label" x="436" y="113">AuthZEN: may alice?</text>
+  <path class="ask" d="M420,269 H598"/><text class="label" x="436" y="261">AuthZEN: may the planner?</text>
+  <path class="issue" d="M600,206 H422"/><text class="label" x="436" y="225">SVID, Workload API</text>
+  <path class="issue" d="M600,343 H422"/><text class="label" x="436" y="336">SVID, Workload API</text>
+  <path class="trust" d="M420,417 H700 V368"/><text class="label" x="436" y="409">trusts omega's bundle</text>
+
+  <!-- mustbreak -->
+  <rect class="hop" x="600" y="468" width="290" height="46" rx="6" style="stroke-dasharray:5 3"/>
+  <text class="name" x="616" y="490">mustbreak</text>
+  <text class="sub" x="616" y="506">sends what the specs forbid</text>
+  <path class="ask" d="M800,468 V368"/><text class="label mono" x="808" y="420">MB-20</text>
+  <path class="ask" d="M745,514 V544 H40 V136 H178"/><text class="label mono" x="48" y="160">MB-03,</text><text class="label mono" x="48" y="175">MB-18</text>
+</svg>

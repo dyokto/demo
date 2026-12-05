@@ -42,6 +42,10 @@ services:
     volumes:
       - omega-data:/var/lib/omega
       - ./policies:/etc/omega/policies:ro
+    # Published on loopback for scripts/ask and for poking at omega by hand
+    # (its PDP, its audit log). Without --require-auth this is also an open
+    # CA, which is why it is bound to 127.0.0.1 only.
+    ports: ["127.0.0.1:8080:8080"]
     networks: [default, pep]
 
   # One omega agent per workload, each with its own socket volume, so the

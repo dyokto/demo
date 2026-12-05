@@ -1,9 +1,13 @@
-.PHONY: up demo down lint test
+.PHONY: demo up run down lint test demo-gif
+
+# Start, run every check, tear down. Exits non-zero if a check fails.
+demo:
+	@status=0; $(MAKE) up && $(MAKE) run || status=$$?; $(MAKE) down; exit $$status
 
 up:
 	docker compose up -d --build --wait
 
-demo: up
+run:
 	docker compose run --rm --build runner
 
 down:
@@ -11,8 +15,11 @@ down:
 
 lint:
 	cd apps && test -z "$$(gofmt -l .)" && go vet ./...
-	shellcheck scripts/*.sh
+	shellcheck scripts/ask scripts/*.sh demo/*.sh
 	docker compose config -q
 
 test:
 	cd apps && go test -race ./...
+
+demo-gif:
+	demo/render.sh

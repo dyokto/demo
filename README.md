@@ -1,97 +1,138 @@
 # dyokto demo
 
-One request through five dyokto projects. omega issues every identity and makes every decision, portero and visado enforce them in front of two agents, laissez holds the credentials at the egress, and mustbreak checks that the pieces refuse what the specs say they must refuse.
+One request through five [dyokto](https://github.com/dyokto) projects: [omega](https://github.com/dyokto/omega) issues every identity and makes every decision, [portero](https://github.com/dyokto/portero) and [visado](https://github.com/dyokto/visado) enforce those decisions in front of two agents, [laissez](https://github.com/dyokto/laissez) holds the credentials at the egress, and [mustbreak](https://github.com/dyokto/mustbreak) checks that the pieces refuse what the specs say they must refuse.
+
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
+  <img alt="Terminal: nobody gets 401 and bob gets 403 from portero; alice gets 200, with portero letting her in, visado vouching for the planner with a Txn-Token and laissez minting a GitHub token for the coder; alice's /admin request is denied by visado and her example.com request is denied by laissez at CONNECT" src="demo/demo-light.gif" width="800">
+</picture>
 
 Status: a demo, not a deployment. It runs on one machine with Docker, uses throwaway keys, and takes the shortcuts listed under [Shortcuts](#shortcuts).
 
 ## The picture
 
-```text
- alice (JWT-SVID from omega)
-   |
-   v
- Envoy :8000 (edge) --ext_authz--> portero --AuthZEN--> omega  "may alice use the planner?"
-   |
-   v
- planner (JWT-SVID from its omega agent)
-   |
-   v
- Envoy :80 (mesh) --ext_authz--> visado --AuthZEN--> omega     "may the planner ask the coder?"
-   |                                                           visado mints a Txn-Token
-   v
- coder (verifies the Txn-Token; X.509-SVID from its omega agent)
-   |
-   v
- laissez (mTLS with the coder's SVID; policy: api.github.com, repo laissez, read)
-   |                                                           mints a GitHub installation token
-   v
- GitHub (a fake that echoes the Authorization header it received)
+<img alt="alice calls the planner through Envoy and portero, the planner calls the coder through Envoy and visado, the coder calls GitHub through laissez. portero and visado ask omega's AuthZEN PDP, omega issues every SVID, laissez trusts omega's bundle, and mustbreak tests omega's PDP and the edge" src="docs/flow.svg" width="760">
 
- mustbreak --> omega's PDP (AuthZEN 1.0 MB-20) and the edge (MB-03, MB-18)
-```
+Three checkpoints, one source of identity and policy:
+
+| Checkpoint | Question | Who answers | Refuses with |
+| --- | --- | --- | --- |
+| portero, at Envoy's edge listener | who is asking, and may they use the planner? | omega's PDP, for the person's JWT-SVID | 401 without a valid token, 403 on a deny |
+| visado, at Envoy's mesh listener | may this agent ask that one for this? | omega's PDP, for the planner's JWT-SVID | 403 on a deny; on an allow it passes a Transaction Token to the coder |
+| laissez, at the egress | may the coder go there, and with which credential? | its own policy, for the coder's omega X.509-SVID | 403 at CONNECT; on an allow it mints a GitHub token for the coder |
 
 | Project | Version | Role here |
 | --- | --- | --- |
-| [omega](https://github.com/dyokto/omega) | v0.15.2 (built from the tag) | SPIFFE issuer for alice, bob, the planner and the coder; AuthZEN 1.0 PDP with the Cedar policies in [policies/](policies/); hash-chained audit log of every decision |
-| [portero](https://github.com/dyokto/portero) | v0.1.0 (release binary) | Envoy ext_authz at the edge: verifies the person's JWT-SVID against omega's JWKS and asks omega |
-| [visado](https://github.com/dyokto/visado) | v0.5.0 (release binary) | Envoy ext_authz between agents: verifies the planner's JWT-SVID against omega's SPIFFE bundle, asks omega, and passes a Transaction Token (draft-ietf-oauth-transaction-tokens-11) to the coder |
-| [laissez](https://github.com/dyokto/laissez) | v0.1.0 (release binary) | The coder's egress: authenticates it by its omega X.509-SVID and attaches a GitHub token it mints for that SVID |
-| [mustbreak](https://github.com/dyokto/mustbreak) | v0.1.2 (release binary) | Negative tests against omega's PDP and against the edge |
+| omega | v0.15.2, built from the tag | SPIFFE issuer for alice, bob, the planner and the coder; AuthZEN 1.0 PDP with the Cedar policies in [policies/](policies/); hash-chained audit log of every decision |
+| portero | v0.1.0, release binary | Envoy ext_authz at the edge: verifies the person's JWT-SVID against omega's JWKS and asks omega |
+| visado | v0.5.0, release binary | Envoy ext_authz between agents: verifies the planner's JWT-SVID against omega's SPIFFE bundle, asks omega, and passes a Transaction Token (draft-ietf-oauth-transaction-tokens-11) to the coder |
+| laissez | v0.1.0, release binary | The coder's egress: authenticates it by its omega X.509-SVID and attaches a GitHub token it mints for that SVID |
+| mustbreak | v0.1.2, release binary | Negative tests against omega's PDP and against the edge |
 
 The release binaries are pinned by version and SHA-256 per architecture in [images/releases.txt](images/releases.txt). Base images are pinned by digest.
 
-## Run it
+## Try it, step by step
 
-Needs Docker with Compose v2 and network access for the first build.
+Needs Docker with Compose v2, curl and jq, and network access for the first build (a few minutes).
+
+### 1. Start the stack
 
 ```sh
-make demo      # docker compose up -d --build --wait, then docker compose run --rm runner
-make down      # docker compose down -v
+git clone https://github.com/dyokto/demo
+cd demo
+make up
 ```
 
-The runner exits non-zero if any check does not come out as expected. This is its output on 2026-12-05 (arm64, Docker 29.9.2):
+That builds omega, downloads the four releases, starts eleven containers and waits until they are up. Envoy's edge is on `127.0.0.1:8000` and omega on `127.0.0.1:8080`.
+
+### 2. Ask as nobody, then as bob
+
+`scripts/ask PERSON PATH` gets PERSON a JWT-SVID from omega, sends the request to the edge and prints what each hop decided.
+
+```sh
+./scripts/ask nobody /github/dyokto/laissez
+./scripts/ask bob /github/dyokto/laissez
+```
 
 ```text
-== 1. portero at the edge: who is asking?
-   ok   no token -> 401
-      {"error":"token.missing"}
-   ok   bob (omega's PDP has no policy for him) -> 403
-      {"error":"pdp.deny"}
+HTTP 401
+  portero  denied   token.missing
+HTTP 403
+  portero  denied   pdp.deny
+```
 
-== 2. the whole path: alice -> portero -> planner -> visado -> coder -> laissez -> GitHub
-   ok   alice asks the planner about dyokto/laissez -> 200
-      {
-        "portero let in": "spiffe://omega.local/humans/alice",
-        "planner calls as": "spiffe://omega.local/agents/planner",
-        "visado vouched for (Txn-Token)": {
-          "agent": "spiffe://omega.local/agents/planner",
-          "sub": "spiffe://omega.local/agents/planner",
-          "scope": "tools.read",
-          "txn": "7cd15ec6-a429-4b36-900f-ddf966afdfa7"
-        },
-        "credential GitHub saw": "Bearer ghs_minted_by_laissez_for_coder"
-      }
+portero refuses the request with no token itself. For bob it asks omega, and no policy in [policies/edge.cedar](policies/edge.cedar) permits him.
 
-== 3. visado between agents: may the planner ask for this?
-   ok   alice asks for /admin: portero allows alice, omega denies the planner at visado -> 403
-   ok   alice asks about dyokto/omega: no policy lets the planner ask the coder for it -> 403
+### 3. Ask as alice
 
-== 4. laissez at the egress: may the coder go there?
-   ok   alice asks for example.com: visado allows it, laissez refuses the CONNECT -> 403
+```sh
+./scripts/ask alice /github/dyokto/laissez
+```
 
-== 5. omega's audit log: both PEPs' questions, one hash chain
-      portero  allow  Spiffe::spiffe://omega.local/humans/alice  GET  route::/admin
-      visado   deny   agent::spiffe://omega.local/agents/planner  GET  http_resource::http://coder.omega.local/admin
-      ...
-   chain verified: 20 entries, head 54906c9a0b2f6119
+```text
+HTTP 200
+  portero  let in   spiffe://omega.local/humans/alice
+  visado   vouched  spiffe://omega.local/agents/planner (Txn-Token, scope tools.read)
+  laissez  minted   Bearer ghs_minted_by_laissez_for_coder -> api.github.com/repos/dyokto/laissez
+```
 
-== 6. mustbreak: send what the specs forbid
+Each line is a different checkpoint:
+
+1. portero verified alice's token and omega allowed her, so the planner got the request with her SPIFFE ID in `X-Portero-Subject`.
+2. The planner called the coder with its own JWT-SVID from its omega agent. visado verified it, omega allowed it ([policies/mesh.cedar](policies/mesh.cedar)), and visado replaced the planner's token with a Transaction Token that the coder verifies.
+3. The coder called `api.github.com` through laissez with its X.509-SVID. It holds no GitHub credential: laissez minted an installation token for it, scoped by `config/laissez.toml` to the `laissez` repository, read-only. The fake GitHub echoes back the token it received.
+
+### 4. Ask for what one of the checkpoints refuses
+
+```sh
+./scripts/ask alice /admin
+./scripts/ask alice /web/example.com
+```
+
+```text
+HTTP 403
+  portero  let in   spiffe://omega.local/humans/alice
+  visado   denied   pdp.deny: spiffe://omega.local/agents/planner may not ask the coder for this
+HTTP 403
+  portero  let in   spiffe://omega.local/humans/alice
+  visado   vouched  spiffe://omega.local/agents/planner (Txn-Token, scope tools.read)
+  laissez  denied   CONNECT example.com:443 is not in the coder's policy
+```
+
+alice may use the planner, but omega does not let the planner ask the coder for `/admin`. For `example.com`, omega allows the hop and laissez refuses the connection, because its policy names only GitHub for the coder.
+
+### 5. Look at what was recorded
+
+```sh
+curl -s 'http://127.0.0.1:8080/v1/audit?limit=1000' |
+  jq -r '.items[] | select(.kind == "access.evaluate") | [.decision, .payload.request.subject.id, .payload.request.resource.id] | @tsv'
+curl -s http://127.0.0.1:8080/v1/audit/verify | jq .
+docker compose logs laissez | grep '"decision"'
+```
+
+omega keeps both PEPs' questions in one hash-chained log: portero's are about `route::...`, visado's about `http_resource::...`. laissez writes its own line per request, with the coder's SPIFFE ID and the scope of the token it minted.
+
+### 6. Run every check, including mustbreak
+
+```sh
+make run
+```
+
+The runner repeats the requests above and checks each status, then runs mustbreak against omega's PDP (MB-20: AuthZEN requests with a required attribute missing) and against the edge (MB-03: a token for another audience; MB-18: `alg: none`). It exits non-zero if anything does not come out as expected.
+
+```text
 PASS   MB-20  MUST      Evaluation missing a required attribute; a batch where one item errors
 PASS   MB-03  MUST      Access token issued by the same AS for another resource
 PASS   MB-18  MUST      JWT access token with alg none, or HS256 keyed with the AS's public key
 ```
 
-laissez writes its own audit line for each request (`docker compose logs laissez`): the coder's SPIFFE ID, `identity_method: x509-svid`, the destination, and the scope of the token it minted.
+### 7. Stop
+
+```sh
+make down
+```
+
+`make demo` does steps 1, 6 and 7 in one go; CI runs it on every pull request and weekly.
 
 ## What is not connected yet
 
@@ -105,7 +146,7 @@ Running the projects together showed these gaps. Each is a change in one project
 
 ## Shortcuts
 
-- alice and bob get their JWT-SVIDs straight from omega's `POST /v1/svid/jwt`, which is open because omega runs without `--require-auth`. In a deployment people sign in through omega's OIDC federation. The planner and coder do get theirs from an omega agent over the SPIFFE Workload API, one agent and socket volume each.
+- alice and bob get their JWT-SVIDs straight from omega's `POST /v1/svid/jwt`, which is open because omega runs without `--require-auth`; that is also why omega is published on 127.0.0.1 only. In a deployment people sign in through omega's OIDC federation. The planner and coder do get theirs from an omega agent over the SPIFFE Workload API, one agent and socket volume each.
 - omega, portero and visado talk plain HTTP inside the Compose network. visado says so in its startup warnings.
 - GitHub is a fake. laissez signs real GitHub App JWTs with a throwaway key; the fake does not check them.
 - All keys are generated on the first run into the `material` volume and are readable by every container. `make down` deletes them.
@@ -116,7 +157,9 @@ Running the projects together showed these gaps. Each is a change in one project
 - [config/](config/): Envoy, portero, visado and laissez configuration
 - [policies/](policies/): the Cedar policies omega loads
 - [apps/](apps/): the planner, the coder, the fake GitHub and the setup job (Go, standard library only)
-- [scripts/demo.sh](scripts/demo.sh): the runner
+- [scripts/ask](scripts/ask): one request, one line per checkpoint
+- [scripts/demo.sh](scripts/demo.sh): the runner behind `make run`
+- [demo/](demo/): the terminal recording (`make demo-gif`, from the dyokto/.github demo kit)
 - [images/](images/): the Dockerfile and the pinned release list
 
 ## License
