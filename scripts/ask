@@ -37,13 +37,14 @@ printf "${color}HTTP %s\033[0m\n" "$status"
 jq -r --arg status "$status" '
   def row(who; verdict; detail): "  \(who | . + "        " | .[:8]) \(verdict | . + "        " | .[:8]) \(detail)";
   if has("planner") | not then
-    row("portero"; "denied"; .error)
+    if (.error // "" | startswith("token exchange")) then row("omega"; "refused"; .error)
+    else row("portero"; "denied"; .error) end
   else
     row("portero"; "let in"; .planner.asked_by),
     if .denied_by == "visado" then
       row("visado"; "denied"; "\(.coder.error): \(.planner.spiffe_id) may not ask the coder for this")
     else
-      row("visado"; "vouched"; "\(.coder.txn_token.tctx.agent) (Txn-Token, scope \(.coder.txn_token.scope))"),
+      row("visado"; "vouched"; "\(.coder.txn_token.tctx.agent) for \(.coder.txn_token.sub) (Txn-Token)"),
       if .coder.denied_by == "laissez" then
         row("laissez"; "denied"; "CONNECT \(.coder.egress_url | sub("^https://"; "") | sub("/.*"; "")):443 is not in the coder'"'"'s policy")
       elif .coder.github then

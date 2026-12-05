@@ -32,14 +32,23 @@ expect() {
   rm -f "$body"
 }
 
+# check DESCRIPTION JQ_FILTER : the last body must satisfy the filter.
+check() {
+  if jq -e "$2" <<<"$LAST_BODY" >/dev/null 2>&1; then
+    printf '   \033[32mok\033[0m   %s\n' "$1"
+  else
+    printf '   \033[31mFAIL\033[0m %s\n' "$1"
+    failures=$((failures + 1))
+  fi
+}
+
 show() { jq "$@" <<<"$LAST_BODY" 2>/dev/null | sed 's/^/      /' || printf '      %s\n' "$LAST_BODY"; }
 
 # jwt_svid ID AUDIENCE: a JWT-SVID for a person.
 #
 # Shortcut, for this demo only: the runner asks omega's control plane
 # directly, which omega allows because it runs without --require-auth. In a
-# deployment people sign in through omega's OIDC federation, and workloads
-# (like the planner and coder here) get theirs from an omega agent.
+# deployment people sign in through omega's OIDC federation.
 jwt_svid() {
   curl -fsS -X POST "$OMEGA/v1/svid/jwt" -H 'Content-Type: application/json' \
     -d "{\"spiffe_id\":\"$1\",\"audience\":[\"$2\"],\"ttl_seconds\":600}" | jq -r .token
@@ -66,10 +75,12 @@ bold "2. the whole path: alice -> portero -> planner -> visado -> coder -> laiss
 expect 200 "alice asks the planner about dyokto/laissez" -H "Authorization: Bearer $ALICE" "$EDGE/github/dyokto/laissez"
 show '{
   "portero let in": .planner.asked_by,
-  "planner calls as": .planner.spiffe_id,
-  "visado vouched for (Txn-Token)": {agent: .coder.txn_token.tctx.agent, sub: .coder.txn_token.sub, scope: .coder.txn_token.scope, txn: .coder.txn_token.txn},
+  "planner acts as": .planner.spiffe_id,
+  "visado vouched for (Txn-Token)": {agent: .coder.txn_token.tctx.agent, sub: .coder.txn_token.sub, chain: .coder.txn_token.tctx.chain.profile, scope: .coder.txn_token.scope, txn: .coder.txn_token.txn},
   "credential GitHub saw": .coder.github.authorization_seen_by_gh
 }'
+check "visado verified the planner acting for alice (RFC 8693 act, DPoP-bound)" \
+  '.coder.txn_token.sub == "spiffe://omega.local/humans/alice" and .coder.txn_token.tctx.agent == "spiffe://omega.local/agents/planner" and .coder.txn_token.tctx.chain.profile == "rfc8693-act" and .coder.txn_token.tctx.auth_method == "oauth-dpop"'
 note "the coder holds no GitHub credential; laissez minted that token for the coder's SVID"
 
 bold "3. visado between agents: may the planner ask for this?"

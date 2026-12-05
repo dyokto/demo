@@ -20,15 +20,15 @@ x-apps: &apps
   image: dyokto-demo/apps:local
 
 x-omega-image: &omega-image
-  image: dyokto-demo/omega:v0.15.2
+  image: dyokto-demo/omega:v0.16.0
 
 services:
   # ---- identity and decisions -------------------------------------------------
   omega:
     <<: *omega-image
-    # omega v0.15.2, built from its tag with omega's own Dockerfile.
+    # omega v0.16.0, built from its tag with omega's own Dockerfile.
     build:
-      context: https://github.com/dyokto/omega.git#daa4b503a743f64fadb5086845e3592d9c05eeb6
+      context: https://github.com/dyokto/omega.git#3e0dce74e8f294cefe12c7a63301a999489d644f
     user: "0:0"
     command:
       - server
@@ -39,6 +39,12 @@ services:
       # Sets `iss` on JWT-SVIDs, which portero requires. It is only a name
       # here; inside the network omega is reached over plain http.
       - --issuer-url=https://omega.omega.local
+      # The planner exchanges the person's token, which portero checked for
+      # the planner's audience, so omega accepts that audience as a
+      # token-exchange subject. The planner's own actor token is for
+      # omega-internal, the default.
+      - --token-exchange-audience=omega-internal
+      - --token-exchange-audience=http://planner.omega.local
     volumes:
       - omega-data:/var/lib/omega
       - ./policies:/etc/omega/policies:ro
@@ -48,16 +54,7 @@ services:
     ports: ["127.0.0.1:8080:8080"]
     networks: [default, pep]
 
-  # One omega agent per workload, each with its own socket volume, so the
-  # planner cannot ask for the coder's SVID and the other way round.
-  omega-agent-planner:
-    <<: *omega-image
-    user: "0:0"
-    command: [agent, --socket=/run/omega/agent.sock, --server=http://omega:8080,
-              "--map=uid=0,id=spiffe://omega.local/agents/planner"]
-    volumes: [planner-socket:/run/omega]
-    depends_on: [omega]
-
+  # The coder's omega agent, on a socket volume only the coder mounts.
   omega-agent-coder:
     <<: *omega-image
     user: "0:0"
@@ -122,9 +119,7 @@ services:
   planner:
     <<: *apps
     command: [planner]
-    user: "0:0"   # the omega agent maps uid 0 to the planner's SPIFFE ID
-    volumes: [planner-socket:/run/omega]
-    depends_on: [omega-agent-planner]
+    depends_on: [omega]
 
   coder:
     <<: *apps
@@ -162,5 +157,4 @@ volumes:
   omega-data: {}
   material: {}
   laissez-ca: {}
-  planner-socket: {}
   coder-socket: {}

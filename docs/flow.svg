@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 920 560" width="920" height="560" role="img" aria-labelledby="t d">
   <title id="t">One request through the dyokto stack</title>
-  <desc id="d">alice calls the planner through Envoy and portero, the planner calls the coder through Envoy and visado, the coder calls GitHub through laissez. portero and visado ask omega's AuthZEN PDP; omega issues every SVID; laissez trusts omega's trust bundle; mustbreak tests omega's PDP and the edge.</desc>
+  <desc id="d">alice calls the planner through Envoy and portero, the planner trades alice's token at omega for a delegated one and calls the coder with it through Envoy and visado, the coder calls GitHub through laissez. portero and visado ask omega's AuthZEN PDP; omega issues every SVID; laissez trusts omega's trust bundle; mustbreak tests omega's PDP and the edge.</desc>
   <style>
     svg { --ink: #121214; --paper: #F4F1EA; --stamp: #FF5B14; --muted: #6B6760; }
     @media (prefers-color-scheme: dark) {
@@ -54,7 +54,7 @@
 
   <path class="flow" d="M300,70 V96"/><text class="label mono" x="310" y="88">JWT-SVID</text>
   <path class="flow" d="M300,144 V170"/><text class="label mono" x="310" y="162">X-Portero-Subject</text>
-  <path class="flow" d="M300,218 V244"/><text class="label mono" x="310" y="236">JWT-SVID</text>
+  <path class="flow" d="M300,218 V244"/><text class="label mono" x="310" y="236">act token, DPoP</text>
   <path class="flow" d="M300,292 V318"/><text class="label mono" x="310" y="310">Txn-Token</text>
   <path class="flow" d="M300,366 V392"/><text class="label mono" x="310" y="384">X.509-SVID, mTLS</text>
   <path class="flow" d="M300,440 V466"/><text class="label mono" x="310" y="458">minted GitHub token</text>
@@ -76,8 +76,8 @@
   <text class="sub" x="620" y="198" style="font-size:13px">one hash-chained audit log</text>
 
   <path class="ask" d="M420,121 H598"/><text class="label" x="436" y="113">AuthZEN: may alice?</text>
-  <path class="ask" d="M420,269 H598"/><text class="label" x="436" y="261">AuthZEN: may the planner?</text>
-  <path class="issue" d="M600,206 H422"/><text class="label" x="436" y="225">SVID, Workload API</text>
+  <path class="ask" d="M420,269 H598"/><text class="label" x="436" y="246">AuthZEN: may the planner,</text><text class="label" x="436" y="261">for alice?</text>
+  <path class="issue" d="M600,206 H422"/><text class="label" x="436" y="225">token exchange</text>
   <path class="issue" d="M600,343 H422"/><text class="label" x="436" y="336">SVID, Workload API</text>
   <path class="trust" d="M420,417 H700 V368"/><text class="label" x="436" y="409">trusts omega's bundle</text>
 

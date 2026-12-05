@@ -20,8 +20,16 @@ endpoint = "http://omega:8080/access/v1/evaluation"
 timeout_ms = 1000
 allow_insecure_http = true
 
-# omega's SPIFFE bundle (GET /v1/spiffe-bundle), written by the setup job.
+# The planner calls with the delegated token omega issued it at token
+# exchange: sub is the person, act.sub and client_id the planner, cnf.jkt its
+# DPoP key. omega's JWKS (GET /v1/jwt/bundle) is written by the setup job;
 # visado reads it once at startup.
-[jwt_svid]
-audiences = ["http://coder.omega.local"]
-trust_bundles = [{ trust_domain = "omega.local", bundle_file = "/material/spiffe-bundle.json" }]
+[[oauth_issuers]]
+issuer = "https://omega.omega.local"
+audience = "http://coder.omega.local"
+jwks_file = "/material/omega-jwks.json"
+
+# Every call to the coder must carry the person it is for, as an RFC 8693
+# act chain whose current actor is the caller.
+[act]
+required = true
