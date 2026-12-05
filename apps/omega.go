@@ -53,7 +53,7 @@ func fetchX509SVID(ctx context.Context, socket string) (tls.Certificate, error) 
 	if err != nil {
 		return tls.Certificate{}, err
 	}
-	defer os.RemoveAll(dir)
+	defer func() { _ = os.RemoveAll(dir) }()
 	if out, err := exec.CommandContext(ctx, "omega", "svid", "fetch",
 		"--socket", socket, "--out-dir", dir).CombinedOutput(); err != nil {
 		return tls.Certificate{}, fmt.Errorf("omega svid fetch: %w: %s", err, out)

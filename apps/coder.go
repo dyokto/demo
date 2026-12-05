@@ -99,7 +99,7 @@ func runCoder() error {
 			reply(w, http.StatusBadGateway, out)
 			return
 		}
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		body, _ := io.ReadAll(io.LimitReader(resp.Body, 1<<16))
 		var parsed any
 		if json.Unmarshal(body, &parsed) == nil {
@@ -159,7 +159,11 @@ func loadJWKS(path string) (map[string]*ecdsa.PublicKey, error) {
 		if errX != nil || errY != nil || len(x) != 32 || len(y) != 32 {
 			return nil, fmt.Errorf("%s: bad key %q", path, k.Kid)
 		}
-		keys[k.Kid] = &ecdsa.PublicKey{Curve: elliptic.P256(), X: new(big.Int).SetBytes(x), Y: new(big.Int).SetBytes(y)}
+		pub, err := ecdsa.ParseUncompressedPublicKey(elliptic.P256(), append(append([]byte{4}, x...), y...))
+		if err != nil {
+			return nil, fmt.Errorf("%s: key %q: %w", path, k.Kid, err)
+		}
+		keys[k.Kid] = pub
 	}
 	if len(keys) == 0 {
 		return nil, fmt.Errorf("%s: no P-256 keys", path)
