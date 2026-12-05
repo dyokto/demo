@@ -1,0 +1,162 @@
+# dyokto demo: omega, portero, visado, laissez and mustbreak in one picture.
+#
+#   docker compose up -d --build --wait
+#   docker compose run --rm runner
+#   docker compose down -v
+#
+# Networks: `pep` is internal and holds only Envoy, the two PEPs and omega, so
+# nothing but Envoy can reach portero's or visado's ext_authz port. Everything
+# else is on `default`.
+
+name: dyokto-demo
+
+x-apps: &apps
+  build:
+    context: .
+    dockerfile: images/Dockerfile
+    target: apps
+    additional_contexts:
+      omega: service:omega
+  image: dyokto-demo/apps:local
+
+x-omega-image: &omega-image
+  image: dyokto-demo/omega:v0.15.2
+
+services:
+  # ---- identity and decisions -------------------------------------------------
+  omega:
+    <<: *omega-image
+    # omega v0.15.2, built from its tag with omega's own Dockerfile.
+    build:
+      context: https://github.com/dyokto/omega.git#daa4b503a743f64fadb5086845e3592d9c05eeb6
+    user: "0:0"
+    command:
+      - server
+      - --http-addr=0.0.0.0:8080
+      - --data-dir=/var/lib/omega
+      - --trust-domain=omega.local
+      - --policy-dir=/etc/omega/policies
+      # Sets `iss` on JWT-SVIDs, which portero requires. It is only a name
+      # here; inside the network omega is reached over plain http.
+      - --issuer-url=https://omega.omega.local
+    volumes:
+      - omega-data:/var/lib/omega
+      - ./policies:/etc/omega/policies:ro
+    networks: [default, pep]
+
+  # One omega agent per workload, each with its own socket volume, so the
+  # planner cannot ask for the coder's SVID and the other way round.
+  omega-agent-planner:
+    <<: *omega-image
+    user: "0:0"
+    command: [agent, --socket=/run/omega/agent.sock, --server=http://omega:8080,
+              "--map=uid=0,id=spiffe://omega.local/agents/planner"]
+    volumes: [planner-socket:/run/omega]
+    depends_on: [omega]
+
+  omega-agent-coder:
+    <<: *omega-image
+    user: "0:0"
+    command: [agent, --socket=/run/omega/agent.sock, --server=http://omega:8080,
+              "--map=uid=0,id=spiffe://omega.local/agents/coder"]
+    volumes: [coder-socket:/run/omega]
+    depends_on: [omega]
+
+  # Writes omega's trust bundles and the demo's throwaway keys to `material`.
+  setup:
+    <<: *apps
+    command: [setup]
+    user: "0:0"
+    volumes: [material:/material]
+    depends_on: [omega]
+
+  # ---- enforcement --------------------------------------------------------------
+  envoy:
+    image: envoyproxy/envoy:v1.34.1@sha256:007da57c2c328a90bd4e6d99b70bd899132f1b4a9426ccafe25437cf84a60c14
+    command: [-c, /etc/envoy/envoy.yaml, --log-level, warn]
+    environment:
+      ENVOY_UID: "0"   # the mesh listener binds :80
+    volumes: [./config/envoy.yaml:/etc/envoy/envoy.yaml:ro]
+    ports: ["127.0.0.1:8000:8000"]
+    networks:
+      default:
+        aliases: [coder.omega.local, planner.omega.local]
+      pep: {}
+    # Started after everything it routes to, so its first DNS lookups work.
+    depends_on: [portero, visado, planner, coder]
+
+  portero:
+    build: { context: ., dockerfile: images/Dockerfile, target: portero }
+    image: dyokto-demo/portero:v0.1.0
+    volumes: [./config/portero.toml:/etc/portero/portero.toml:ro]
+    networks: [pep]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  visado:
+    build: { context: ., dockerfile: images/Dockerfile, target: visado }
+    image: dyokto-demo/visado:v0.5.0
+    volumes:
+      - ./config/visado.toml:/etc/visado/visado.toml:ro
+      - material:/material:ro
+    networks: [pep]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  laissez:
+    build: { context: ., dockerfile: images/Dockerfile, target: laissez }
+    image: dyokto-demo/laissez:v0.1.0
+    user: "0:0"   # writes its CA certificate to the laissez-ca volume
+    volumes:
+      - ./config/laissez.toml:/etc/laissez/laissez.toml:ro
+      - material:/material:ro
+      - laissez-ca:/laissez-ca
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  # ---- workloads ----------------------------------------------------------------
+  planner:
+    <<: *apps
+    command: [planner]
+    user: "0:0"   # the omega agent maps uid 0 to the planner's SPIFFE ID
+    volumes: [planner-socket:/run/omega]
+    depends_on: [omega-agent-planner]
+
+  coder:
+    <<: *apps
+    command: [coder]
+    user: "0:0"   # the omega agent maps uid 0 to the coder's SPIFFE ID
+    volumes:
+      - coder-socket:/run/omega
+      - material:/material:ro
+      - laissez-ca:/laissez-ca:ro
+    depends_on:
+      omega-agent-coder: { condition: service_started }
+      laissez: { condition: service_started }
+      setup: { condition: service_completed_successfully }
+
+  fakegithub:
+    <<: *apps
+    command: [fakegithub]
+    volumes: [material:/material:ro]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+
+  # ---- the person, and the negative tests ----------------------------------------
+  runner:
+    build: { context: ., dockerfile: images/Dockerfile, target: runner }
+    image: dyokto-demo/runner:local
+    profiles: [demo]
+    depends_on: [envoy, planner, coder, fakegithub]
+
+networks:
+  default: {}
+  pep:
+    internal: true
+
+volumes:
+  omega-data: {}
+  material: {}
+  laissez-ca: {}
+  planner-socket: {}
+  coder-socket: {}

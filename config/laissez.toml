@@ -1,0 +1,42 @@
+# laissez v0.1.0: the coder's only way out. Every key:
+# https://github.com/dyokto/laissez/blob/v0.1.0/examples/laissez.toml
+
+[proxy]
+listen = "0.0.0.0:8443"
+tls_cert_file = "/material/laissez.pem"
+tls_key_file = "/material/laissez-key.pem"
+
+[ca]
+# laissez's own CA for the TLS session inside the tunnel. The key stays in
+# memory; the coder trusts this certificate.
+cert_file = "/laissez-ca/laissez-ca.pem"
+
+[audit]
+file = "-"
+
+[upstream]
+ca_file = "/material/demo-ca.pem"
+resolve = [
+  { host = "api.github.com:443", address = "fakegithub:443" },
+  { host = "github.com:443", address = "fakegithub:443" },
+]
+
+[jwt_svid]
+audience = "laissez"
+
+# omega's trust bundles, written by the setup job and read once at startup.
+[[trust_domain]]
+name = "omega.local"
+x509_bundle_file = "/material/omega-x509-bundle.pem"
+jwt_bundle_file = "/material/spiffe-bundle.json"
+
+[github]
+app_id = "123456"
+private_key_file = "/material/github-app.pem"
+
+[[agent]]
+spiffe_id = "spiffe://omega.local/agents/coder"
+  [agent.github]
+  installation_id = 42
+  repositories = ["laissez"]
+  permissions = { contents = "read", metadata = "read" }

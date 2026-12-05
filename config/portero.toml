@@ -1,0 +1,47 @@
+# portero v0.1.0 in front of the planner (Envoy edge listener, ext_authz gRPC).
+# Every key: https://github.com/dyokto/portero/blob/v0.1.0/docs/configuration.md
+
+[server]
+grpc_listen = "0.0.0.0:9191"
+http_listen = "0.0.0.0:8080"
+
+[pdp]
+url = "http://omega:8080"
+# omega's /.well-known/authzen-configuration names its https issuer URL as the
+# PDP, which is not the plain-http address used inside this network, and
+# portero refuses metadata that names another PDP. Use the default path.
+discovery = false
+timeout_ms = 1000
+on_error = 503
+
+[auth]
+mode = "jwt"
+issuer = "https://omega.omega.local"
+audiences = ["http://planner.omega.local"]
+jwks_url = "http://omega:8080/v1/jwt/bundle"
+algorithms = ["ES256"]
+# omega files a Spiffe principal under its Domain tree, so policies can say
+# `principal in Domain::"humans"`.
+subject_type = "Spiffe"
+
+[cache]
+# Off, so every request shows up in omega's audit log.
+max_entries = 0
+
+[mapping]
+unmatched = "deny"
+
+[[mapping.routes]]
+path = "/github/{owner}/{repo}"
+methods = ["GET"]
+
+[[mapping.routes]]
+path = "/web/{host}"
+methods = ["GET"]
+
+[[mapping.routes]]
+path = "/admin"
+methods = ["GET"]
+
+[headers]
+subject = "x-portero-subject"

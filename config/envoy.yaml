@@ -1,0 +1,98 @@
+# One Envoy, two listeners:
+#   edge :8000  person -> planner, checked by portero (ext_authz gRPC)
+#   mesh :80    planner -> coder, checked by visado (ext_authz gRPC)
+# Both fail closed: failure_mode_allow is false.
+static_resources:
+  listeners:
+    - name: edge
+      address: { socket_address: { address: 0.0.0.0, port_value: 8000 } }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: edge
+                normalize_path: true
+                merge_slashes: true
+                path_with_escaped_slashes_action: REJECT_REQUEST
+                route_config:
+                  virtual_hosts:
+                    - name: planner
+                      domains: ["*"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route: { cluster: planner, timeout: 20s }
+                http_filters:
+                  - name: envoy.filters.http.ext_authz
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
+                      transport_api_version: V3
+                      failure_mode_allow: false
+                      encode_raw_headers: true
+                      grpc_service: { envoy_grpc: { cluster_name: portero }, timeout: 2s }
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+    - name: mesh
+      address: { socket_address: { address: 0.0.0.0, port_value: 80 } }
+      filter_chains:
+        - filters:
+            - name: envoy.filters.network.http_connection_manager
+              typed_config:
+                "@type": type.googleapis.com/envoy.extensions.filters.network.http_connection_manager.v3.HttpConnectionManager
+                stat_prefix: mesh
+                normalize_path: true
+                merge_slashes: true
+                path_with_escaped_slashes_action: REJECT_REQUEST
+                route_config:
+                  virtual_hosts:
+                    - name: coder
+                      domains: ["coder.omega.local"]
+                      routes:
+                        - match: { prefix: "/" }
+                          route: { cluster: coder, timeout: 20s }
+                http_filters:
+                  - name: envoy.filters.http.ext_authz
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.ext_authz.v3.ExtAuthz
+                      transport_api_version: V3
+                      failure_mode_allow: false
+                      encode_raw_headers: true
+                      # visado verifies HTTP message signatures over the body.
+                      with_request_body: { max_request_bytes: 65536, allow_partial_message: false, pack_as_bytes: true }
+                      grpc_service: { envoy_grpc: { cluster_name: visado }, timeout: 2s }
+                  - name: envoy.filters.http.router
+                    typed_config:
+                      "@type": type.googleapis.com/envoy.extensions.filters.http.router.v3.Router
+  clusters:
+    - name: portero
+      type: STRICT_DNS
+      typed_extension_protocol_options:
+        envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+          "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+          explicit_http_config: { http2_protocol_options: {} }
+      load_assignment:
+        cluster_name: portero
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: portero, port_value: 9191 } } } }] }]
+    - name: visado
+      type: STRICT_DNS
+      typed_extension_protocol_options:
+        envoy.extensions.upstreams.http.v3.HttpProtocolOptions:
+          "@type": type.googleapis.com/envoy.extensions.upstreams.http.v3.HttpProtocolOptions
+          explicit_http_config: { http2_protocol_options: {} }
+      load_assignment:
+        cluster_name: visado
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: visado, port_value: 9191 } } } }] }]
+    - name: planner
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: planner
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: planner, port_value: 8080 } } } }] }]
+    - name: coder
+      type: STRICT_DNS
+      load_assignment:
+        cluster_name: coder
+        endpoints: [{ lb_endpoints: [{ endpoint: { address: { socket_address: { address: coder, port_value: 8080 } } } }] }]
+
+admin:
+  address: { socket_address: { address: 127.0.0.1, port_value: 9901 } }

@@ -1,0 +1,27 @@
+# visado v0.5.0 in front of the coder (Envoy mesh listener, ext_authz gRPC).
+# Every key: https://github.com/dyokto/visado/blob/v0.5.0/docs/design.md
+
+trust_domain = "omega.local"
+grpc_listen = "0.0.0.0:9191"
+# Only Envoy can reach this port: visado is attached to the internal `pep`
+# network alone (see compose.yaml).
+grpc_reachable_only_by_proxy = true
+http_listen = "0.0.0.0:8080"
+txn_lifetime = 60
+default_scope = "tools.read"
+allowed_authorities = ["coder.omega.local"]
+
+[signing_key]
+kid = "txn-1"
+jwk_file = "/material/visado-txn.jwk.json"
+
+[pdp]
+endpoint = "http://omega:8080/access/v1/evaluation"
+timeout_ms = 1000
+allow_insecure_http = true
+
+# omega's SPIFFE bundle (GET /v1/spiffe-bundle), written by the setup job.
+# visado reads it once at startup.
+[jwt_svid]
+audiences = ["http://coder.omega.local"]
+trust_bundles = [{ trust_domain = "omega.local", bundle_file = "/material/spiffe-bundle.json" }]
