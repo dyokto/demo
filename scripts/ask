@@ -6,23 +6,22 @@
 #   ./scripts/ask bob   /github/dyokto/laissez
 #   ./scripts/ask nobody /github/dyokto/laissez     # no token at all
 #
-# Runs on the host against the published ports (Envoy's edge on :8000, omega
-# on :8080) after `make up`. Needs curl and jq.
+# Runs on the host against Envoy's edge on :8000 after `make up`. Needs
+# docker compose, curl and jq.
 #
-# PERSON gets a JWT-SVID straight from omega's open development endpoint; in a
-# deployment people sign in through omega's OIDC federation instead.
+# PERSON's JWT-SVID comes from omega over mTLS with PERSON's certificate from
+# the pki job, asked for inside the planner container (`demoapp token`), which
+# mounts those certificates. In a deployment people sign in through omega's
+# OIDC federation instead.
 set -euo pipefail
 
 person=${1:?usage: ask PERSON PATH}
 path=${2:?usage: ask PERSON PATH}
 EDGE=${EDGE:-http://127.0.0.1:8000}
-OMEGA=${OMEGA:-http://127.0.0.1:8080}
 
 auth=()
 if [[ $person != nobody ]]; then
-  token=$(curl -fsS -X POST "$OMEGA/v1/svid/jwt" -H 'Content-Type: application/json' \
-    -d "{\"spiffe_id\":\"spiffe://omega.local/humans/$person\",\"audience\":[\"http://planner.omega.local\"],\"ttl_seconds\":300}" |
-    jq -r .token)
+  token=$(docker compose exec -T planner demoapp token "$person")
   auth=(-H "Authorization: Bearer $token")
 fi
 

@@ -1,16 +1,21 @@
-# portero v0.1.0 in front of the planner (Envoy edge listener, ext_authz gRPC).
-# Every key: https://github.com/dyokto/portero/blob/v0.1.0/docs/configuration.md
+# portero v0.1.1 in front of the planner (Envoy edge listener, ext_authz gRPC).
+# Every key: https://github.com/dyokto/portero/blob/v0.1.1/docs/configuration.md
 
 [server]
 grpc_listen = "0.0.0.0:9191"
 http_listen = "0.0.0.0:8080"
 
 [pdp]
-url = "http://omega:8080"
-# omega's /.well-known/authzen-configuration names its https issuer URL as the
-# PDP, which is not the plain-http address used inside this network, and
-# portero refuses metadata that names another PDP. Use the default path.
+url = "https://omega:8080"
+# omega's /.well-known/authzen-configuration names its issuer URL as the PDP,
+# which is not the address used inside this network, and portero refuses
+# metadata that names another PDP. Use the default path.
 discovery = false
+# omega runs with --require-auth: portero presents its certificate from the
+# pki job and trusts omega's CA.
+ca_file = "/material/omega-ca.pem"
+client_cert_file = "/material/portero.pem"
+client_key_file = "/material/portero-key.pem"
 timeout_ms = 1000
 on_error = 503
 
@@ -18,7 +23,8 @@ on_error = 503
 mode = "jwt"
 issuer = "https://omega.omega.local"
 audiences = ["http://planner.omega.local"]
-jwks_url = "http://omega:8080/v1/jwt/bundle"
+# Written by the setup job from omega's /v1/jwt/bundle, read at startup.
+jwks_file = "/material/omega-jwks.json"
 algorithms = ["ES256"]
 # omega files a Spiffe principal under its Domain tree, so policies can say
 # `principal in Domain::"humans"`.

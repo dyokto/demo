@@ -1,11 +1,11 @@
 # name arch url sha256
 # Digests are the ones GitHub records for each release asset
 # (gh api repos/dyokto/<repo>/releases/tags/<tag> -q '.assets[].digest').
-portero amd64 https://github.com/dyokto/portero/releases/download/v0.1.0/portero-v0.1.0-x86_64-unknown-linux-gnu.tar.gz e84c387393fb62b38de4fc27c3243abe4c6d52c9387a2159078493acb34246c8
-portero arm64 https://github.com/dyokto/portero/releases/download/v0.1.0/portero-v0.1.0-aarch64-unknown-linux-gnu.tar.gz 7faee9aafdfd8a80ef7649454f0d34ea5b9bdff331ad880ade9189a8e4ad5521
-visado amd64 https://github.com/dyokto/visado/releases/download/v0.5.0/visado-v0.5.0-x86_64-unknown-linux-gnu.tar.gz 9cb94319a8cae89b98df130239192252eb388ed94f3746adcb49b11b355766bf
-visado arm64 https://github.com/dyokto/visado/releases/download/v0.5.0/visado-v0.5.0-aarch64-unknown-linux-gnu.tar.gz 5ff9c2338421e613e230edec1fbce8590dcff8d1ee47dccd9ee16bee57c7eba3
+portero amd64 https://github.com/dyokto/portero/releases/download/v0.1.1/portero-v0.1.1-x86_64-unknown-linux-gnu.tar.gz de3f6707fe10827eef594d85e677260ec1aee1404d0d37049c535047c1d7e94f
+portero arm64 https://github.com/dyokto/portero/releases/download/v0.1.1/portero-v0.1.1-aarch64-unknown-linux-gnu.tar.gz 1c7a4da44c5058fd58229c93772f950a2485eff9430e2d146769e42caf38e65d
+visado amd64 https://github.com/dyokto/visado/releases/download/v0.5.1/visado-v0.5.1-x86_64-unknown-linux-gnu.tar.gz 4263700e74116e075145aeae893a416e6320da5e5acfaf1be3f151c9e0e8e7e4
+visado arm64 https://github.com/dyokto/visado/releases/download/v0.5.1/visado-v0.5.1-aarch64-unknown-linux-gnu.tar.gz d61d4eb713ef6637de6695991c8cad80c4538ac908a9947e74c1b6b76202bf8c
 laissez amd64 https://github.com/dyokto/laissez/releases/download/v0.2.0/laissez-0.2.0-linux-amd64.tar.gz ce32231806574bd21ebb3e4941dc51c9a6015699f55b7dee19b162e8ab6ad20e
 laissez arm64 https://github.com/dyokto/laissez/releases/download/v0.2.0/laissez-0.2.0-linux-arm64.tar.gz c8b53eb26f1ca7fe8c08299be6b89612a6da88d9cbfe8b12dc2810b7d3e35627
-mustbreak amd64 https://github.com/dyokto/mustbreak/releases/download/v0.1.2/mustbreak-0.1.2-linux-amd64.tar.gz 0efb4257ae3af6727b1015316c595edec1d1b5d615e320d217f67d55ed6994e7
-mustbreak arm64 https://github.com/dyokto/mustbreak/releases/download/v0.1.2/mustbreak-0.1.2-linux-arm64.tar.gz 63a5c1b9996cfe00193b8221593856d0f13cd7fe322df533c0e4b5b0ff76a5f2
+mustbreak amd64 https://github.com/dyokto/mustbreak/releases/download/v0.1.3/mustbreak-0.1.3-linux-amd64.tar.gz e39ef468a2f6a58ce77631a491223630b34768ba4f095c1a97e3229bb6b3749e
+mustbreak arm64 https://github.com/dyokto/mustbreak/releases/download/v0.1.3/mustbreak-0.1.3-linux-arm64.tar.gz caddd1ed9b3e7fd7171f64b1fc2d38e6cf85be81a9231386f45a124d8b628624

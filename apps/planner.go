@@ -26,10 +26,19 @@ func runPlanner() error {
 	plannerID := env("PLANNER_ID", "spiffe://omega.local/agents/planner")
 	coderURL := env("CODER_URL", "http://coder.omega.local")
 	audience := env("CODER_AUDIENCE", "http://coder.omega.local")
-	omegaURL := env("OMEGA_URL", "http://omega:8080")
+	omegaURL := env("OMEGA_URL", "https://omega:8080")
 	// The DPoP htu omega checks is its issuer URL, not the address it is
 	// reached on here.
 	omegaIssuer := env("OMEGA_ISSUER", "https://omega.omega.local")
+	material := env("MATERIAL", "/material")
+	svid, err := newSVIDSource(context.Background(), omegaURL, plannerID,
+		material+"/planner.pem", material+"/planner-key.pem", material+"/omega-ca.pem")
+	if err != nil {
+		return err
+	}
+	// omega is reached over mTLS with the planner's X.509-SVID; the coder,
+	// through Envoy's mesh listener, over plain HTTP.
+	omega := svid.client()
 	client := &http.Client{Timeout: 15 * time.Second}
 	key, err := newDPoPKey()
 	if err != nil {
@@ -43,17 +52,15 @@ func runPlanner() error {
 			reply(w, http.StatusUnauthorized, map[string]any{"error": "no bearer token from portero"})
 			return
 		}
-		// The actor token: a JWT-SVID for the planner, for omega. The omega
-		// agent binds the JWT-SVIDs it hands out to the planner's X.509-SVID
-		// (cnf.x5t#S256), which omega accepts only over mTLS, and omega runs
-		// on plain HTTP here, so this one comes from omega's open
-		// POST /v1/svid/jwt instead (see Shortcuts in the README).
-		id, actor, err := mintJWTSVID(r.Context(), client, omegaURL, plannerID, "omega-internal")
+		// The actor token: a JWT-SVID for the planner, for omega. omega takes
+		// it at the exchange only from the caller it names (--require-auth),
+		// so it is useless without the planner's X.509-SVID.
+		id, actor, err := mintJWTSVID(r.Context(), omega, omegaURL, plannerID, "omega-internal")
 		if err != nil {
 			reply(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 			return
 		}
-		delegated, err := exchange(r.Context(), client, key, omegaURL, omegaIssuer, person, actor, id, audience)
+		delegated, err := exchange(r.Context(), omega, key, omegaURL, omegaIssuer, person, actor, id, audience)
 		if err != nil {
 			reply(w, http.StatusBadGateway, map[string]any{"error": "token exchange: " + err.Error()})
 			return
@@ -103,7 +110,8 @@ func runPlanner() error {
 	return serve(env("LISTEN", ":8080"), mux)
 }
 
-// mintJWTSVID asks omega's open POST /v1/svid/jwt for a JWT-SVID.
+// mintJWTSVID asks omega's POST /v1/svid/jwt for a JWT-SVID. Under
+// --require-auth omega issues one only for the caller's own SPIFFE ID.
 func mintJWTSVID(ctx context.Context, client *http.Client, omegaURL, id, audience string) (string, string, error) {
 	body, err := json.Marshal(map[string]any{"spiffe_id": id, "audience": []string{audience}, "ttl_seconds": 60})
 	if err != nil {

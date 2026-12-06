@@ -15,13 +15,17 @@ import (
 func main() {
 	log.SetFlags(0)
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: demoapp setup|planner|coder|fakegithub")
+		fmt.Fprintln(os.Stderr, "usage: demoapp pki|setup|token|planner|coder|fakegithub")
 		os.Exit(1)
 	}
 	var err error
 	switch os.Args[1] {
+	case "pki":
+		err = runPKI()
 	case "setup":
 		err = runSetup()
+	case "token":
+		err = runToken(os.Args[2:])
 	case "planner":
 		err = runPlanner()
 	case "coder":

@@ -23,11 +23,11 @@ Three checkpoints, one source of identity and policy:
 
 | Project | Version | Role here |
 | --- | --- | --- |
-| omega | v0.17.0, built from the tag | SPIFFE issuer for alice, bob, the planner and the coder; RFC 8693 token exchange that turns alice's token into one the planner holds for her; AuthZEN 1.0 PDP with the Cedar policies in [policies/](policies/); hash-chained audit log of every decision |
-| portero | v0.1.0, release binary | Envoy ext_authz at the edge: verifies the person's JWT-SVID against omega's JWKS and asks omega |
-| visado | v0.5.0, release binary | Envoy ext_authz between agents: verifies the planner's DPoP-bound delegated token against omega's JWKS and its RFC 8693 `act` chain, asks omega, and passes a Transaction Token (draft-ietf-oauth-transaction-tokens-11) for alice to the coder |
+| omega | v0.17.0, built from the tag | SPIFFE issuer for alice, bob, the planner and the coder, with `--require-auth`: every call comes over mTLS and is bound to the caller's SPIFFE ID; RFC 8693 token exchange that turns alice's token into one the planner holds for her; AuthZEN 1.0 PDP with the Cedar policies in [policies/](policies/); hash-chained audit log of every decision |
+| portero | v0.1.1, release binary | Envoy ext_authz at the edge: verifies the person's JWT-SVID against omega's JWKS and asks omega over mTLS |
+| visado | v0.5.1, release binary | Envoy ext_authz between agents: verifies the planner's DPoP-bound delegated token against omega's JWKS and its RFC 8693 `act` chain, asks omega over mTLS, and passes a Transaction Token (draft-ietf-oauth-transaction-tokens-11) for alice to the coder |
 | laissez | v0.2.0, release binary | The coder's egress: authenticates it by its omega X.509-SVID and attaches a GitHub token it mints for that SVID |
-| mustbreak | v0.1.2, release binary | Negative tests against omega's PDP and against the edge |
+| mustbreak | v0.1.3, release binary | Negative tests against omega's PDP and against the edge |
 
 The release binaries are pinned by version and SHA-256 per architecture in [images/releases.txt](images/releases.txt). Base images are pinned by digest.
 
@@ -43,11 +43,11 @@ cd demo
 make up
 ```
 
-That builds omega, downloads the four releases, starts ten containers and waits until they are up. Envoy's edge is on `127.0.0.1:8000` and omega on `127.0.0.1:8080`.
+That builds omega, downloads the four releases, starts ten containers and waits until they are up. Envoy's edge is on `127.0.0.1:8000` and omega on `127.0.0.1:8080` (HTTPS, client certificate required).
 
 ### 2. Ask as nobody, then as bob
 
-`scripts/ask PERSON PATH` gets PERSON a JWT-SVID from omega, sends the request to the edge and prints what each hop decided.
+`scripts/ask PERSON PATH` gets PERSON a JWT-SVID from omega with PERSON's certificate, sends the request to the edge and prints what each hop decided.
 
 ```sh
 ./scripts/ask nobody /github/dyokto/laissez
@@ -79,8 +79,8 @@ HTTP 200
 Each line is a different checkpoint:
 
 1. portero verified alice's token and omega allowed her, so the planner got the request with her SPIFFE ID in `X-Portero-Subject`.
-2. The planner exchanged alice's token at omega (`POST /v1/token/exchange`) for a delegated token: `sub` is alice, `act.sub` and `client_id` are the planner, and it is bound to the planner's DPoP key. It called the coder with that token and a DPoP proof. visado checked the proof, checked that the actor in `act` is the caller, and asked omega whether the planner may make this call for alice ([policies/mesh.cedar](policies/mesh.cedar)). On an allow it replaced the token with a Transaction Token for alice that the coder verifies.
-3. The coder called `api.github.com` through laissez with its X.509-SVID. It holds no GitHub credential: laissez minted an installation token for it, scoped by `config/laissez.toml` to the `laissez` repository, read-only. The fake GitHub echoes back the token it received.
+2. The planner exchanged alice's token at omega (`POST /v1/token/exchange`, over mTLS with its own X.509-SVID) for a delegated token: `sub` is alice, `act.sub` and `client_id` are the planner, and it is bound to the planner's DPoP key. It called the coder with that token and a DPoP proof. visado checked the proof, checked that the actor in `act` is the caller, and asked omega whether the planner may make this call for alice ([policies/mesh.cedar](policies/mesh.cedar)). On an allow it replaced the token with a Transaction Token for alice that the coder verifies.
+3. The coder called `api.github.com` through laissez with its X.509-SVID, which it renews at omega over mTLS. It holds no GitHub credential: laissez minted an installation token for it, scoped by `config/laissez.toml` to the `laissez` repository, read-only. The fake GitHub echoes back the token it received.
 
 ### 4. Ask for what one of the checkpoints refuses
 
@@ -104,11 +104,13 @@ alice may use the planner, but omega does not let the planner ask the coder for 
 ### 5. Look at what was recorded
 
 ```sh
-curl -s 'http://127.0.0.1:8080/v1/audit?limit=1000' |
+./scripts/omega '/v1/audit?limit=1000' |
   jq -r '.items[] | select(.kind == "access.evaluate") | [.decision, .payload.request.subject.id, .payload.request.resource.id] | @tsv'
-curl -s http://127.0.0.1:8080/v1/audit/verify | jq .
+./scripts/omega /v1/audit/verify | jq .
 docker compose logs laissez | grep '"decision"'
 ```
+
+`scripts/omega PATH` runs curl in the runner container with the runner's certificate, because omega answers no call without one.
 
 omega keeps both PEPs' questions in one hash-chained log: portero's are about `route::...`, visado's about `http_resource::...` with alice in `context.principal`. The token exchange is there too, as `token.exchange`. laissez writes its own line per request, with the coder's SPIFFE ID and the scope of the token it minted.
 
@@ -118,7 +120,7 @@ omega keeps both PEPs' questions in one hash-chained log: portero's are about `r
 make run
 ```
 
-The runner repeats the requests above and checks each status and that the coder's Transaction Token names alice and the planner, then runs mustbreak against omega's PDP (MB-20: AuthZEN requests with a required attribute missing) and against the edge (MB-03: a token for another audience; MB-18: `alg: none`). It exits non-zero if anything does not come out as expected.
+The runner repeats the requests above and checks each status and that the coder's Transaction Token names alice and the planner. It checks that omega refuses the planner's actor token from any other workload, then runs mustbreak against omega's PDP (MB-20: AuthZEN requests with a required attribute missing) and against the edge (MB-03: a token for another audience; MB-18: `alg: none`). It exits non-zero if anything does not come out as expected.
 
 ```text
 PASS   MB-20  MUST      Evaluation missing a required attribute; a batch where one item errors
@@ -138,18 +140,18 @@ make down
 
 Running the projects together showed these gaps. Each is a change in one project, not in this demo.
 
-- **The planner's actor token is a bearer token.** The omega agent binds the JWT-SVIDs it hands out to the workload's X.509-SVID, which omega accepts only over mTLS, and omega serves plain HTTP here (see [Shortcuts](#shortcuts)). Putting omega behind `--require-auth` needs visado to present a client certificate to the PDP ([dyokto/visado#73](https://github.com/dyokto/visado/issues/73)).
+- **omega agents cannot hand out workload SVIDs under `--require-auth`.** omega lets a caller get SVIDs only for its own SPIFFE ID, and an agent asking for a workload it attested is not that. So the planner and the coder start from certificates the pki job writes and renew them at omega themselves, instead of using the SPIFFE Workload API.
 - **laissez does not ask omega.** Its policy is a local TOML table ([dyokto/laissez#12](https://github.com/dyokto/laissez/issues/12)). laissez's design notes plan RFC 8693 token exchange against omega; v0.2.0 does not have it yet.
-- **Trust bundles are files read once.** visado and laissez read omega's bundles at startup (a setup job fetches them), so an omega key rotation needs a restart ([dyokto/visado#70](https://github.com/dyokto/visado/issues/70), [dyokto/laissez#11](https://github.com/dyokto/laissez/issues/11)). portero fetches omega's JWKS by URL and refreshes it.
+- **Trust bundles are files read once.** visado and laissez read omega's bundles at startup (a setup job fetches them), so an omega key rotation needs a restart ([dyokto/visado#70](https://github.com/dyokto/visado/issues/70), [dyokto/laissez#11](https://github.com/dyokto/laissez/issues/11)). portero reads omega's JWKS from a file too: it can fetch a JWKS by URL, but not with a client certificate, which omega asks for on every connection.
 - **portero cannot use omega's AuthZEN discovery here.** omega's `/.well-known/authzen-configuration` names its `--issuer-url` as the PDP, which is not the address portero reaches it on, so portero runs with `discovery = false`.
 - **The two PEPs name things differently.** portero sends `Spiffe::"<id>"` and `route::"<template>"`, visado sends `client::"<id>"` and `http_resource::"<url>"`. One Cedar policy set has to speak both, and only `Spiffe` principals get omega's domain membership.
 
 ## Shortcuts
 
-- alice and bob get their JWT-SVIDs straight from omega's `POST /v1/svid/jwt`, which is open because omega runs without `--require-auth`; that is also why omega is published on 127.0.0.1 only. In a deployment people sign in through omega's OIDC federation.
-- The planner gets its actor token for the exchange from the same open endpoint. A JWT-SVID from the omega agent is bound to the planner's X.509-SVID, so omega would need it presented over mTLS. The coder gets its X.509-SVID from its omega agent over the SPIFFE Workload API.
+- A pki job writes omega's CA into omega's data directory before omega starts, and with it a client certificate for every workload and person in the demo (`apps/pki.go`). In a deployment workloads get their first SVID from an omega agent that attests them.
+- alice and bob get their JWT-SVIDs from omega's `POST /v1/svid/jwt` with those certificates. In a deployment people sign in through omega's OIDC federation.
+- The planner's actor token for the exchange is not bound to its certificate. omega checks that the actor token's `sub` is the mTLS caller, so the token is useless without the planner's key. A certificate-bound one would make omega bind the exchanged token to the certificate too, and visado accepts only DPoP-bound tokens.
 - omega accepts tokens for the planner's audience as token-exchange subjects (`--token-exchange-audience`), so the planner can exchange the token alice sent it.
-- omega, portero and visado talk plain HTTP inside the Compose network. visado says so in its startup warnings.
 - GitHub is a fake. laissez signs real GitHub App JWTs with a throwaway key; the fake does not check them.
 - All keys are generated on the first run into the `material` volume and are readable by every container. `make down` deletes them.
 
@@ -158,8 +160,9 @@ Running the projects together showed these gaps. Each is a change in one project
 - [compose.yaml](compose.yaml): the services and the two networks (`pep` is internal: only Envoy, the PEPs and omega)
 - [config/](config/): Envoy, portero, visado and laissez configuration
 - [policies/](policies/): the Cedar policies omega loads
-- [apps/](apps/): the planner, the coder, the fake GitHub and the setup job (Go, standard library only)
+- [apps/](apps/): the planner, the coder, the fake GitHub, the pki job and the setup job (Go, standard library only)
 - [scripts/ask](scripts/ask): one request, one line per checkpoint
+- [scripts/omega](scripts/omega): GET a path on omega with the runner's certificate
 - [scripts/demo.sh](scripts/demo.sh): the runner behind `make run`
 - [demo/](demo/): the terminal recording (`make demo-gif`, from the dyokto/.github demo kit)
 - [images/](images/): the Dockerfile and the pinned release list

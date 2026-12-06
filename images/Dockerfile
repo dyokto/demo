@@ -51,12 +51,8 @@ WORKDIR /src
 COPY apps/ ./
 RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build -trimpath -ldflags "-s -w" -o /out/demoapp .
 
-# The agents call the omega CLI to talk to their omega agent over the SPIFFE
-# Workload API, so the image carries the same omega binary as the `omega`
-# service (the `omega` build context is that service's image).
 FROM ${STATIC_IMAGE} AS apps
 COPY --from=apps-build /out/demoapp /usr/local/bin/demoapp
-COPY --from=omega /usr/local/bin/omega /usr/local/bin/omega
 ENTRYPOINT ["/usr/local/bin/demoapp"]
 
 # The runner plays the person (curl) and runs mustbreak.
