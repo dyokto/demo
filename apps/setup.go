@@ -23,7 +23,7 @@ import (
 // runSetup writes everything the other containers read at startup into
 // $OUT (the shared "material" volume):
 //
-//   - omega's trust bundles, fetched over HTTP once omega is up:
+//   - omega's trust bundles, fetched over mTLS once omega is up:
 //     spiffe-bundle.json (SPIFFE trust domain format, for visado and laissez)
 //     and omega-x509-bundle.pem (for laissez's mTLS check);
 //   - a throwaway demo CA with server certificates for laissez's proxy
@@ -35,11 +35,15 @@ import (
 // The keys are generated on the first run and are for this demo only.
 func runSetup() error {
 	out := env("OUT", "/material")
-	omega := env("OMEGA_URL", "http://omega:8080")
+	omega := env("OMEGA_URL", "https://omega:8080")
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
-	if err := waitHealthy(omega+"/healthz", 90*time.Second); err != nil {
+	client, err := fileClient(out, "setup")
+	if err != nil {
+		return err
+	}
+	if err := waitHealthy(client, omega+"/healthz", 90*time.Second); err != nil {
 		return err
 	}
 	for name, path := range map[string]string{
@@ -47,7 +51,7 @@ func runSetup() error {
 		"omega-x509-bundle.pem": "/v1/bundle",
 		"omega-jwks.json":       "/v1/jwt/bundle",
 	} {
-		body, err := get(omega + path)
+		body, err := get(client, omega+path)
 		if err != nil {
 			return err
 		}
@@ -113,10 +117,10 @@ func runSetup() error {
 	return nil
 }
 
-func waitHealthy(url string, limit time.Duration) error {
+func waitHealthy(client *http.Client, url string, limit time.Duration) error {
 	deadline := time.Now().Add(limit)
 	for {
-		resp, err := http.Get(url) //nolint:gosec // fixed in-cluster URL
+		resp, err := client.Get(url)
 		if err == nil {
 			_ = resp.Body.Close()
 			if resp.StatusCode == http.StatusOK {
@@ -130,8 +134,8 @@ func waitHealthy(url string, limit time.Duration) error {
 	}
 }
 
-func get(url string) ([]byte, error) {
-	resp, err := http.Get(url) //nolint:gosec // fixed in-cluster URL
+func get(client *http.Client, url string) ([]byte, error) {
+	resp, err := client.Get(url)
 	if err != nil {
 		return nil, err
 	}

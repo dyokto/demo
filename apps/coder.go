@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/sha256"
@@ -31,7 +32,13 @@ import (
 //	GET /github/{owner}/{repo}   https://api.github.com/repos/{owner}/{repo}
 //	GET /web/{host}              https://{host}/
 func runCoder() error {
-	socket := env("SOCKET", "/run/omega/agent.sock")
+	material := env("MATERIAL", "/material")
+	svid, err := newSVIDSource(context.Background(), env("OMEGA_URL", "https://omega:8080"),
+		env("CODER_ID", "spiffe://omega.local/agents/coder"),
+		material+"/coder.pem", material+"/coder-key.pem", material+"/omega-ca.pem")
+	if err != nil {
+		return err
+	}
 	trustDomain := env("TRUST_DOMAIN", "omega.local")
 	keys, err := loadJWKS(env("TXN_JWKS", "/material/visado-txn-jwks.json"))
 	if err != nil {
@@ -64,7 +71,7 @@ func runCoder() error {
 			reply(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 			return
 		}
-		cert, err := fetchX509SVID(r.Context(), socket)
+		cert, err := svid.current(r.Context())
 		if err != nil {
 			reply(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 			return

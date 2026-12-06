@@ -15,8 +15,6 @@ x-apps: &apps
     context: .
     dockerfile: images/Dockerfile
     target: apps
-    additional_contexts:
-      omega: service:omega
   image: dyokto-demo/apps:local
 
 x-omega-image: &omega-image
@@ -24,6 +22,16 @@ x-omega-image: &omega-image
 
 services:
   # ---- identity and decisions -------------------------------------------------
+  # Writes omega's CA and every startup certificate before omega starts
+  # (apps/pki.go).
+  pki:
+    <<: *apps
+    command: [pki]
+    user: "0:0"
+    volumes:
+      - omega-data:/var/lib/omega
+      - material:/material
+
   omega:
     <<: *omega-image
     # omega v0.17.0, built from its tag with omega's own Dockerfile.
@@ -36,8 +44,14 @@ services:
       - --data-dir=/var/lib/omega
       - --trust-domain=omega.local
       - --policy-dir=/etc/omega/policies
+      # HTTPS with a client certificate on every connection, and every
+      # PDP, issuance and audit call bound to the caller's SPIFFE ID.
+      - --tls-cert=/material/omega.pem
+      - --tls-key=/material/omega-key.pem
+      - --client-ca=/material/omega-ca.pem
+      - --require-auth
       # Sets `iss` on JWT-SVIDs, which portero requires. It is only a name
-      # here; inside the network omega is reached over plain http.
+      # here; inside the network omega is reached as https://omega:8080.
       - --issuer-url=https://omega.omega.local
       # The planner exchanges the person's token, which portero checked for
       # the planner's audience, so omega accepts that audience as a
@@ -47,21 +61,14 @@ services:
       - --token-exchange-audience=http://planner.omega.local
     volumes:
       - omega-data:/var/lib/omega
+      - material:/material:ro
       - ./policies:/etc/omega/policies:ro
-    # Published on loopback for scripts/ask and for poking at omega by hand
-    # (its PDP, its audit log). Without --require-auth this is also an open
-    # CA, which is why it is bound to 127.0.0.1 only.
+    # Published on loopback for poking at omega by hand; every call needs
+    # one of the client certificates in the material volume.
     ports: ["127.0.0.1:8080:8080"]
     networks: [default, pep]
-
-  # The coder's omega agent, on a socket volume only the coder mounts.
-  omega-agent-coder:
-    <<: *omega-image
-    user: "0:0"
-    command: [agent, --socket=/run/omega/agent.sock, --server=http://omega:8080,
-              "--map=uid=0,id=spiffe://omega.local/agents/coder"]
-    volumes: [coder-socket:/run/omega]
-    depends_on: [omega]
+    depends_on:
+      pki: { condition: service_completed_successfully }
 
   # Writes omega's trust bundles and the demo's throwaway keys to `material`.
   setup:
@@ -88,15 +95,17 @@ services:
 
   portero:
     build: { context: ., dockerfile: images/Dockerfile, target: portero }
-    image: dyokto-demo/portero:v0.1.0
-    volumes: [./config/portero.toml:/etc/portero/portero.toml:ro]
+    image: dyokto-demo/portero:v0.1.1
+    volumes:
+      - ./config/portero.toml:/etc/portero/portero.toml:ro
+      - material:/material:ro
     networks: [pep]
     depends_on:
       setup: { condition: service_completed_successfully }
 
   visado:
     build: { context: ., dockerfile: images/Dockerfile, target: visado }
-    image: dyokto-demo/visado:v0.5.0
+    image: dyokto-demo/visado:v0.5.1
     volumes:
       - ./config/visado.toml:/etc/visado/visado.toml:ro
       - material:/material:ro
@@ -119,18 +128,17 @@ services:
   planner:
     <<: *apps
     command: [planner]
-    depends_on: [omega]
+    volumes: [material:/material:ro]
+    depends_on:
+      setup: { condition: service_completed_successfully }
 
   coder:
     <<: *apps
     command: [coder]
-    user: "0:0"   # the omega agent maps uid 0 to the coder's SPIFFE ID
     volumes:
-      - coder-socket:/run/omega
       - material:/material:ro
       - laissez-ca:/laissez-ca:ro
     depends_on:
-      omega-agent-coder: { condition: service_started }
       laissez: { condition: service_started }
       setup: { condition: service_completed_successfully }
 
@@ -146,6 +154,7 @@ services:
     build: { context: ., dockerfile: images/Dockerfile, target: runner }
     image: dyokto-demo/runner:local
     profiles: [demo]
+    volumes: [material:/material:ro]
     depends_on: [envoy, planner, coder, fakegithub]
 
 networks:
@@ -157,4 +166,3 @@ volumes:
   omega-data: {}
   material: {}
   laissez-ca: {}
-  coder-socket: {}

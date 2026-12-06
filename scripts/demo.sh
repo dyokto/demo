@@ -8,7 +8,8 @@
 set -euo pipefail
 
 EDGE=${EDGE:-http://envoy:8000}
-OMEGA=${OMEGA:-http://omega:8080}
+OMEGA=${OMEGA:-https://omega:8080}
+MATERIAL=${MATERIAL:-/material}
 AUD=http://planner.omega.local
 failures=0
 
@@ -44,18 +45,27 @@ check() {
 
 show() { jq "$@" <<<"$LAST_BODY" 2>/dev/null | sed 's/^/      /' || printf '      %s\n' "$LAST_BODY"; }
 
-# jwt_svid ID AUDIENCE: a JWT-SVID for a person.
-#
-# Shortcut, for this demo only: the runner asks omega's control plane
-# directly, which omega allows because it runs without --require-auth. In a
-# deployment people sign in through omega's OIDC federation.
-jwt_svid() {
-  curl -fsS -X POST "$OMEGA/v1/svid/jwt" -H 'Content-Type: application/json' \
-    -d "{\"spiffe_id\":\"$1\",\"audience\":[\"$2\"],\"ttl_seconds\":600}" | jq -r .token
+# omega NAME CURL_ARGS... : call omega over mTLS with NAME's certificate from
+# the pki job. omega runs with --require-auth.
+omega() {
+  local name=$1
+  shift
+  curl -fsS --cacert "$MATERIAL/omega-ca.pem" \
+    --cert "$MATERIAL/$name.pem" --key "$MATERIAL/$name-key.pem" "$@"
 }
 
-ALICE=$(jwt_svid spiffe://omega.local/humans/alice "$AUD")
-BOB=$(jwt_svid spiffe://omega.local/humans/bob "$AUD")
+# jwt_svid PERSON AUDIENCE: a JWT-SVID for a person, asked for with the
+# person's own certificate (omega issues one only for the caller's SPIFFE ID).
+#
+# Shortcut, for this demo only: the pki job issued that certificate. In a
+# deployment people sign in through omega's OIDC federation.
+jwt_svid() {
+  omega "$1" -X POST "$OMEGA/v1/svid/jwt" -H 'Content-Type: application/json' \
+    -d "{\"spiffe_id\":\"spiffe://omega.local/humans/$1\",\"audience\":[\"$2\"],\"ttl_seconds\":600}" | jq -r .token
+}
+
+ALICE=$(jwt_svid alice "$AUD")
+BOB=$(jwt_svid bob "$AUD")
 
 bold "waiting for the whole path to answer"
 for _ in $(seq 1 90); do
@@ -96,10 +106,33 @@ expect 403 "alice asks for example.com: visado allows it, laissez refuses the CO
   -H "Authorization: Bearer $ALICE" "$EDGE/web/example.com"
 show -c '{denied_by: .coder.denied_by, error: .coder.error}'
 
-bold "5. omega's audit log: both PEPs' questions, one hash chain"
+bold "5. omega's token exchange: the planner's actor token works only for the planner"
+# The planner's actor token is a JWT-SVID with no cnf. omega refuses it as
+# an actor_token unless the mTLS caller is its sub, so a copy is no use to
+# anyone without the planner's key. The runner holds every certificate in
+# the material volume, so it plays both the planner and a thief.
+ACTOR=$(omega planner -X POST "$OMEGA/v1/svid/jwt" -H 'Content-Type: application/json' \
+  -d '{"spiffe_id":"spiffe://omega.local/agents/planner","audience":["omega-internal"],"ttl_seconds":60}' | jq -r .token)
+exchange_as() {
+  local name=$1 want=$2 desc=$3
+  expect "$want" "$desc" --cacert "$MATERIAL/omega-ca.pem" \
+    --cert "$MATERIAL/$name.pem" --key "$MATERIAL/$name-key.pem" \
+    -X POST "$OMEGA/v1/token/exchange" -H 'Content-Type: application/json' \
+    -d "$(jq -n --arg s "$ALICE" --arg a "$ACTOR" '{
+      grant_type: "urn:ietf:params:oauth:grant-type:token-exchange",
+      subject_token: $s, subject_token_type: "urn:ietf:params:oauth:token-type:jwt",
+      actor_token: $a, actor_token_type: "urn:ietf:params:oauth:token-type:jwt",
+      requested_spiffe_id: "spiffe://omega.local/agents/planner",
+      audience: ["http://coder.omega.local"]}')"
+}
+exchange_as planner 200 "the planner exchanges alice's token with its own actor token"
+exchange_as runner 403 "another workload presents the planner's actor token"
+show -c .
+
+bold "6. omega's audit log: both PEPs' questions, one hash chain"
 # portero asks about route::..., visado about http_resource::..., so the
 # resource type says which PEP asked.
-curl -fsS "$OMEGA/v1/audit?limit=10000" | jq -r '
+omega runner "$OMEGA/v1/audit?limit=10000" | jq -r '
   [.items[] | select(.kind == "access.evaluate")] | .[-6:][] |
   .payload.request as $r |
   [(if $r.resource.type == "route" then "portero" else "visado " end),
@@ -107,7 +140,7 @@ curl -fsS "$OMEGA/v1/audit?limit=10000" | jq -r '
    "\($r.subject.type)::\($r.subject.id)",
    $r.action.name,
    "\($r.resource.type)::\($r.resource.id)"] | join("  ")' | sed 's/^/      /'
-verify=$(curl -fsS "$OMEGA/v1/audit/verify")
+verify=$(omega runner "$OMEGA/v1/audit/verify")
 if [[ $(jq -r .valid <<<"$verify") == true ]]; then
   note "chain verified: $(jq -r .count <<<"$verify") entries, head $(jq -r '.head_hash[0:16]' <<<"$verify")"
 else
@@ -115,7 +148,7 @@ else
   failures=$((failures + 1))
 fi
 
-bold "6. mustbreak: send what the specs forbid"
+bold "7. mustbreak: send what the specs forbid"
 work=$(mktemp -d)
 cat >"$work/pdp.yaml" <<EOF
 pdp:
@@ -124,7 +157,7 @@ pdp:
   resource: { type: route, id: "/github/{owner}/{repo}" }
   action: { name: GET }
 EOF
-OTHER=$(jwt_svid spiffe://omega.local/humans/alice https://mustbreak.invalid/other)
+OTHER=$(jwt_svid alice https://mustbreak.invalid/other)
 cat >"$work/rs.yaml" <<EOF
 resource: $EDGE/github/dyokto/laissez
 rs:
@@ -132,7 +165,8 @@ rs:
   tokens: { valid: "$ALICE", other_resource: "$OTHER" }
 EOF
 note "omega's PDP (AuthZEN 1.0):"
-if mustbreak pdp --profile "$work/pdp.yaml" --fail-on must; then :; else failures=$((failures + 1)); fi
+if mustbreak pdp --profile "$work/pdp.yaml" --fail-on must --cacert "$MATERIAL/omega-ca.pem" \
+  --cert "$MATERIAL/mustbreak.pem" --key "$MATERIAL/mustbreak-key.pem"; then :; else failures=$((failures + 1)); fi
 note "the edge, Envoy + portero (bearer tokens):"
 if mustbreak rs --resource "$EDGE/github/dyokto/laissez" --profile "$work/rs.yaml" \
   --case MB-03,MB-18 --fail-on must; then :; else failures=$((failures + 1)); fi

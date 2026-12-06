@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# GET a path on omega and print the body:
+#
+#   ./scripts/omega '/v1/audit?limit=1000'
+#   ./scripts/omega /v1/audit/verify
+#
+# omega runs with --require-auth, so every call needs a client certificate.
+# This runs curl in the runner container with the runner's certificate from
+# the pki job (spiffe://omega.local/demo/runner). Needs docker compose and a
+# stack started with `make up`.
+set -euo pipefail
+
+path=${1:?usage: omega PATH}
+
+exec docker compose --progress quiet run --rm --no-deps -T --entrypoint curl runner \
+  -fsS --cacert /material/omega-ca.pem \
+  --cert /material/runner.pem --key /material/runner-key.pem \
+  "https://omega:8080$path"

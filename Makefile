@@ -15,7 +15,7 @@ down:
 
 lint:
 	cd apps && test -z "$$(gofmt -l .)" && go vet ./...
-	shellcheck scripts/ask scripts/*.sh demo/*.sh
+	shellcheck scripts/ask scripts/omega scripts/*.sh demo/*.sh
 	docker compose config -q
 
 test:
