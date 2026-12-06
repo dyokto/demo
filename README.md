@@ -140,7 +140,7 @@ make down
 
 Running the projects together showed these gaps. Each is a change in one project, not in this demo.
 
-- **omega agents cannot hand out workload SVIDs under `--require-auth`.** omega lets a caller get SVIDs only for its own SPIFFE ID, and an agent asking for a workload it attested is not that. So the planner and the coder start from certificates the pki job writes and renew them at omega themselves, instead of using the SPIFFE Workload API.
+- **omega agents cannot hand out workload SVIDs under `--require-auth`.** omega lets a caller get SVIDs only for its own SPIFFE ID, and an agent asking for a workload it attested is not that. So the planner and the coder start from certificates the pki job writes and renew them at omega themselves, instead of using the SPIFFE Workload API ([dyokto/omega#277](https://github.com/dyokto/omega/issues/277)).
 - **laissez does not ask omega.** Its policy is a local TOML table ([dyokto/laissez#12](https://github.com/dyokto/laissez/issues/12)). laissez's design notes plan RFC 8693 token exchange against omega; v0.2.0 does not have it yet.
 - **Trust bundles are files read once.** visado and laissez read omega's bundles at startup (a setup job fetches them), so an omega key rotation needs a restart ([dyokto/visado#70](https://github.com/dyokto/visado/issues/70), [dyokto/laissez#11](https://github.com/dyokto/laissez/issues/11)). portero reads omega's JWKS from a file too: it can fetch a JWKS by URL, but not with a client certificate, which omega asks for on every connection.
 - **portero cannot use omega's AuthZEN discovery here.** omega's `/.well-known/authzen-configuration` names its `--issuer-url` as the PDP, which is not the address portero reaches it on, so portero runs with `discovery = false`.
