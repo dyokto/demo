@@ -106,7 +106,7 @@ services:
 
   laissez:
     build: { context: ., dockerfile: images/Dockerfile, target: laissez }
-    image: dyokto-demo/laissez:v0.1.0
+    image: dyokto-demo/laissez:v0.2.0
     user: "0:0"   # writes its CA certificate to the laissez-ca volume
     volumes:
       - ./config/laissez.toml:/etc/laissez/laissez.toml:ro

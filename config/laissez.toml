@@ -1,5 +1,5 @@
-# laissez v0.1.0: the coder's only way out. Every key:
-# https://github.com/dyokto/laissez/blob/v0.1.0/examples/laissez.toml
+# laissez v0.2.0: the coder's only way out. Every key:
+# https://github.com/dyokto/laissez/blob/v0.2.0/examples/laissez.toml
 
 [proxy]
 listen = "0.0.0.0:8443"

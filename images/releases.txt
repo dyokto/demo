@@ -5,7 +5,7 @@ portero amd64 https://github.com/dyokto/portero/releases/download/v0.1.0/portero
 portero arm64 https://github.com/dyokto/portero/releases/download/v0.1.0/portero-v0.1.0-aarch64-unknown-linux-gnu.tar.gz 7faee9aafdfd8a80ef7649454f0d34ea5b9bdff331ad880ade9189a8e4ad5521
 visado amd64 https://github.com/dyokto/visado/releases/download/v0.5.0/visado-v0.5.0-x86_64-unknown-linux-gnu.tar.gz 9cb94319a8cae89b98df130239192252eb388ed94f3746adcb49b11b355766bf
 visado arm64 https://github.com/dyokto/visado/releases/download/v0.5.0/visado-v0.5.0-aarch64-unknown-linux-gnu.tar.gz 5ff9c2338421e613e230edec1fbce8590dcff8d1ee47dccd9ee16bee57c7eba3
-laissez amd64 https://github.com/dyokto/laissez/releases/download/v0.1.0/laissez-0.1.0-linux-amd64.tar.gz 4c3c2f3c152bc10b9302df70a40f663537b88fc2ebc26a6944f0ccbedc10877c
-laissez arm64 https://github.com/dyokto/laissez/releases/download/v0.1.0/laissez-0.1.0-linux-arm64.tar.gz 08a2b235d55acc981fa7e9dec27283f27f6604e842b7cf533035d2c367dbd3a9
+laissez amd64 https://github.com/dyokto/laissez/releases/download/v0.2.0/laissez-0.2.0-linux-amd64.tar.gz ce32231806574bd21ebb3e4941dc51c9a6015699f55b7dee19b162e8ab6ad20e
+laissez arm64 https://github.com/dyokto/laissez/releases/download/v0.2.0/laissez-0.2.0-linux-arm64.tar.gz c8b53eb26f1ca7fe8c08299be6b89612a6da88d9cbfe8b12dc2810b7d3e35627
 mustbreak amd64 https://github.com/dyokto/mustbreak/releases/download/v0.1.2/mustbreak-0.1.2-linux-amd64.tar.gz 0efb4257ae3af6727b1015316c595edec1d1b5d615e320d217f67d55ed6994e7
 mustbreak arm64 https://github.com/dyokto/mustbreak/releases/download/v0.1.2/mustbreak-0.1.2-linux-arm64.tar.gz 63a5c1b9996cfe00193b8221593856d0f13cd7fe322df533c0e4b5b0ff76a5f2
