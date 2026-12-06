@@ -27,7 +27,7 @@ Three checkpoints, one source of identity and policy:
 | portero | v0.1.0, release binary | Envoy ext_authz at the edge: verifies the person's JWT-SVID against omega's JWKS and asks omega |
 | visado | v0.5.0, release binary | Envoy ext_authz between agents: verifies the planner's DPoP-bound delegated token against omega's JWKS and its RFC 8693 `act` chain, asks omega, and passes a Transaction Token (draft-ietf-oauth-transaction-tokens-11) for alice to the coder |
 | laissez | v0.2.0, release binary | The coder's egress: authenticates it by its omega X.509-SVID and attaches a GitHub token it mints for that SVID |
-| mustbreak | v0.1.2, release binary | Negative tests against omega's PDP and against the edge |
+| mustbreak | v0.1.3, release binary | Negative tests against omega's PDP and against the edge |
 
 The release binaries are pinned by version and SHA-256 per architecture in [images/releases.txt](images/releases.txt). Base images are pinned by digest.
 
