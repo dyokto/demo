@@ -26,7 +26,7 @@ Three checkpoints, one source of identity and policy:
 | omega | v0.17.0, built from the tag | SPIFFE issuer for alice, bob, the planner and the coder; RFC 8693 token exchange that turns alice's token into one the planner holds for her; AuthZEN 1.0 PDP with the Cedar policies in [policies/](policies/); hash-chained audit log of every decision |
 | portero | v0.1.0, release binary | Envoy ext_authz at the edge: verifies the person's JWT-SVID against omega's JWKS and asks omega |
 | visado | v0.5.0, release binary | Envoy ext_authz between agents: verifies the planner's DPoP-bound delegated token against omega's JWKS and its RFC 8693 `act` chain, asks omega, and passes a Transaction Token (draft-ietf-oauth-transaction-tokens-11) for alice to the coder |
-| laissez | v0.1.0, release binary | The coder's egress: authenticates it by its omega X.509-SVID and attaches a GitHub token it mints for that SVID |
+| laissez | v0.2.0, release binary | The coder's egress: authenticates it by its omega X.509-SVID and attaches a GitHub token it mints for that SVID |
 | mustbreak | v0.1.2, release binary | Negative tests against omega's PDP and against the edge |
 
 The release binaries are pinned by version and SHA-256 per architecture in [images/releases.txt](images/releases.txt). Base images are pinned by digest.
@@ -139,7 +139,7 @@ make down
 Running the projects together showed these gaps. Each is a change in one project, not in this demo.
 
 - **The planner's actor token is a bearer token.** The omega agent binds the JWT-SVIDs it hands out to the workload's X.509-SVID, which omega accepts only over mTLS, and omega serves plain HTTP here (see [Shortcuts](#shortcuts)). Putting omega behind `--require-auth` needs visado to present a client certificate to the PDP ([dyokto/visado#73](https://github.com/dyokto/visado/issues/73)).
-- **laissez does not ask omega.** Its policy is a local TOML table ([dyokto/laissez#12](https://github.com/dyokto/laissez/issues/12)). laissez's design notes plan RFC 8693 token exchange against omega for v0.2.
+- **laissez does not ask omega.** Its policy is a local TOML table ([dyokto/laissez#12](https://github.com/dyokto/laissez/issues/12)). laissez's design notes plan RFC 8693 token exchange against omega; v0.2.0 does not have it yet.
 - **Trust bundles are files read once.** visado and laissez read omega's bundles at startup (a setup job fetches them), so an omega key rotation needs a restart ([dyokto/visado#70](https://github.com/dyokto/visado/issues/70), [dyokto/laissez#11](https://github.com/dyokto/laissez/issues/11)). portero fetches omega's JWKS by URL and refreshes it.
 - **portero cannot use omega's AuthZEN discovery here.** omega's `/.well-known/authzen-configuration` names its `--issuer-url` as the PDP, which is not the address portero reaches it on, so portero runs with `discovery = false`.
 - **The two PEPs name things differently.** portero sends `Spiffe::"<id>"` and `route::"<template>"`, visado sends `client::"<id>"` and `http_resource::"<url>"`. One Cedar policy set has to speak both, and only `Spiffe` principals get omega's domain membership.
