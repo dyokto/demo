@@ -1,6 +1,7 @@
 // Command demoapp holds the small pieces of the dyokto demo that are not
 // dyokto projects themselves: the two agents (planner, coder), a fake GitHub,
-// and the one-shot setup that writes keys and trust bundles for the rest.
+// the one-shot setup that writes keys and trust bundles for the rest, and the
+// service that keeps omega's trust bundle current.
 //
 // None of it is meant to be deployed. It exists so that omega, portero,
 // visado and laissez have real callers and a real upstream to sit between.
@@ -15,7 +16,7 @@ import (
 func main() {
 	log.SetFlags(0)
 	if len(os.Args) < 2 {
-		fmt.Fprintln(os.Stderr, "usage: demoapp pki|setup|token|planner|coder|fakegithub")
+		fmt.Fprintln(os.Stderr, "usage: demoapp pki|setup|bundles|token|planner|coder|fakegithub|rotation-check")
 		os.Exit(1)
 	}
 	var err error
@@ -24,6 +25,10 @@ func main() {
 		err = runPKI()
 	case "setup":
 		err = runSetup()
+	case "bundles":
+		err = runBundles()
+	case "rotation-check":
+		err = runRotationCheck()
 	case "token":
 		err = runToken(os.Args[2:])
 	case "planner":

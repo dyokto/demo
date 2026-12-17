@@ -2,8 +2,9 @@
 # The demo, run by the `runner` service: docker compose run --rm runner
 #
 # The runner plays alice (allowed) and bob (not allowed), sends their requests
-# to Envoy's edge listener, and checks the status each hop returns. Then it
-# points mustbreak at omega's PDP and at the edge. It exits non-zero if any
+# to Envoy's edge listener, and checks the status each hop returns and what
+# omega recorded. Then it checks omega's bundle endpoint and points mustbreak
+# at omega's PDP and at the edge. It exits non-zero if any
 # check does not come out as expected.
 set -euo pipefail
 
@@ -104,9 +105,15 @@ expect 403 "alice asks about dyokto/omega: no policy lets the planner ask the co
 show -c '{denied_by, coder}'
 
 bold "4. laissez at the egress: may the coder go there?"
-expect 403 "alice asks for example.com: visado allows it, laissez refuses the CONNECT" \
+expect 403 "alice asks for example.com: visado allows it, omega denies the coder's CONNECT at laissez" \
   -H "Authorization: Bearer $ALICE" "$EDGE/web/example.com"
 show -c '{denied_by: .coder.denied_by, error: .coder.error}'
+LAST_BODY=$(omega runner "$OMEGA/v1/audit?limit=10000")
+check "omega's audit log has laissez's question and its deny" '
+  [.items[] | select(.kind == "access.evaluate" and .payload.request.resource.type == "destination")] | last |
+  .payload.request == {subject: {type: "Spiffe", id: "spiffe://omega.local/agents/coder"},
+    action: {name: "CONNECT"}, resource: {type: "destination", id: "example.com:443"}} and
+  .payload.response.decision == false'
 
 bold "5. omega's token exchange: the planner's actor token works only for the planner"
 # The planner's actor token is a JWT-SVID with no cnf. omega refuses it as
@@ -131,13 +138,13 @@ exchange_as planner 200 "the planner exchanges alice's token with its own actor 
 exchange_as runner 403 "another workload presents the planner's actor token"
 show -c .
 
-bold "6. omega's audit log: both PEPs' questions, one hash chain"
-# portero asks about route::..., visado about http_resource::..., so the
-# resource type says which PEP asked.
+bold "6. omega's audit log: the three PEPs' questions, one hash chain"
+# portero asks about route::..., visado about http_resource::..., laissez
+# about destination::..., so the resource type says which PEP asked.
 omega runner "$OMEGA/v1/audit?limit=10000" | jq -r '
   [.items[] | select(.kind == "access.evaluate")] | .[-6:][] |
   .payload.request as $r |
-  [(if $r.resource.type == "route" then "portero" else "visado " end),
+  [({route: "portero", http_resource: "visado ", destination: "laissez"}[$r.resource.type]),
    (if .decision == "allow" then "allow" else "deny " end),
    "\($r.subject.type)::\($r.subject.id)",
    $r.action.name,
@@ -150,7 +157,20 @@ else
   failures=$((failures + 1))
 fi
 
-bold "7. mustbreak: send what the specs forbid"
+bold "7. omega's SPIFFE bundle endpoint: no client certificate, and nothing more"
+# A bundle endpoint must not ask for a client certificate (SPIFFE Federation
+# §5.2.2.3). omega serves it without one, but its PDP still refuses a caller
+# without one.
+expect 200 "GET /v1/spiffe-bundle without a client certificate" --cacert "$MATERIAL/omega-ca.pem" \
+  "$OMEGA/v1/spiffe-bundle"
+check "it is a SPIFFE bundle with a spiffe_sequence and a spiffe_refresh_hint" \
+  '(.spiffe_sequence | type) == "number" and .spiffe_refresh_hint == 10 and
+   ([.keys[].use] | index("x509-svid") and index("jwt-svid"))'
+expect 401 "an AuthZEN evaluation without a client certificate" --cacert "$MATERIAL/omega-ca.pem" \
+  -X POST "$OMEGA/access/v1/evaluation" -H 'Content-Type: application/json' \
+  -d '{"subject":{"type":"Spiffe","id":"spiffe://omega.local/humans/alice"},"action":{"name":"GET"},"resource":{"type":"route","id":"/github/{owner}/{repo}"}}'
+
+bold "8. mustbreak: send what the specs forbid"
 work=$(mktemp -d)
 cat >"$work/pdp.yaml" <<EOF
 pdp:

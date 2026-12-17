@@ -64,6 +64,8 @@ jobs:
         run: docker compose run --rm --entrypoint /demo/agent.sh runner
       - name: run the demo
         run: docker compose run --rm runner
+      - name: rotate omega's CA (make rotate)
+        run: scripts/rotate.sh
       - name: logs
         if: failure()
         run: docker compose logs --no-color

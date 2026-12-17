@@ -45,6 +45,13 @@ configs:
       app_id = "${DEMO_GITHUB_APP_ID:?}"
       private_key_file = "/run/secrets/github-app-key"
 
+      [pdp]
+      endpoint = "https://omega.omega.local/access/v1/evaluation"
+      ca_file = "/material/omega-ca.pem"
+      client_cert_file = "/material/laissez-pdp.pem"
+      client_key_file = "/material/laissez-pdp-key.pem"
+      timeout_ms = 1000
+
       [[agent]]
       spiffe_id = "spiffe://omega.local/agents/coder"
         [agent.github]

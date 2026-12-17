@@ -13,8 +13,9 @@ permit (
   context.principal.id == "spiffe://omega.local/humans/alice"
 };
 
-// Allowed here, refused one hop later: laissez's policy does not name
-// example.com, so the coder's CONNECT gets a 403.
+// Allowed here, refused one hop later: nothing in egress.cedar lets the
+// coder reach example.com, so laissez gets a deny and the coder's CONNECT a
+// 403.
 @id("planner-may-ask-coder-to-fetch-example-com")
 permit (
   principal == client::"spiffe://omega.local/agents/planner",

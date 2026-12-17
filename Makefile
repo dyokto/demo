@@ -1,12 +1,13 @@
-.PHONY: agent demo up run down lint test demo-gif
+.PHONY: agent demo up run rotate down lint test demo-gif
 
 # Start, send the agent's three requests through visado, tear down.
 agent:
 	@status=0; $(MAKE) up && docker compose run --rm --build --entrypoint /demo/agent.sh runner || status=$$?; $(MAKE) down; exit $$status
 
-# Start, run every check, tear down. Exits non-zero if a check fails.
+# Start, run every check, rotate omega's CA, tear down. Exits non-zero if a
+# check fails.
 demo:
-	@status=0; $(MAKE) up && $(MAKE) run || status=$$?; $(MAKE) down; exit $$status
+	@status=0; $(MAKE) up && $(MAKE) run && $(MAKE) rotate || status=$$?; $(MAKE) down; exit $$status
 
 # A real GitHub App when its ID, installation ID and private key file are
 # set (compose.github.yaml), the fake GitHub otherwise.
@@ -23,6 +24,10 @@ up:
 
 run:
 	docker compose run --rm --build runner
+
+# Rotate omega's CA on the running stack; laissez must follow without a restart.
+rotate:
+	scripts/rotate.sh
 
 down:
 	docker compose down -v
