@@ -85,10 +85,14 @@ show '{
   "portero let in": .planner.asked_by,
   "planner acts as": .planner.spiffe_id,
   "visado vouched for (Txn-Token)": {agent: .coder.txn_token.tctx.agent, sub: .coder.txn_token.sub, chain: .coder.txn_token.tctx.chain.profile, scope: .coder.txn_token.scope, txn: .coder.txn_token.txn},
-  "credential GitHub saw": .coder.github.authorization_seen_by_gh
+  "GitHub answered": (if .coder.github.full_name then {repo: .coder.github.full_name, id: .coder.github.id} else {"fake GitHub saw": .coder.github.authorization_seen_by_gh} end)
 }'
 check "visado verified the planner acting for alice (RFC 8693 act, DPoP-bound)" \
   '.coder.txn_token.sub == "spiffe://omega.local/humans/alice" and .coder.txn_token.tctx.agent == "spiffe://omega.local/agents/planner" and .coder.txn_token.tctx.chain.profile == "rfc8693-act" and .coder.txn_token.tctx.auth_method == "oauth-dpop"'
+# Real GitHub answers 401 to a token it did not issue, even for a public
+# repository, so a 200 with the repository means the minted token worked.
+check "GitHub answered with laissez's token (real: the repository; fake: the token echoed)" \
+  '.coder.github.full_name == "dyokto/laissez" or .coder.github.authorization_seen_by_gh == "Bearer ghs_minted_by_laissez_for_coder"'
 note "the coder holds no GitHub credential; laissez minted that token for the coder's SVID"
 
 bold "3. visado between agents: may the planner ask for this?"

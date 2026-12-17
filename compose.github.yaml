@@ -1,0 +1,57 @@
+# Real GitHub instead of the fake: laissez mints installation tokens with a
+# real GitHub App and sends the coder's requests to api.github.com.
+#
+# `make` adds this file when DEMO_GITHUB_APP_ID,
+# DEMO_GITHUB_APP_INSTALLATION_ID and DEMO_GITHUB_APP_PRIVATE_KEY_FILE are
+# set; CI does the same with the repository's secrets. The private key is
+# mounted into laissez only, as a compose secret, so the coder and the rest
+# of the stack never see it.
+
+services:
+  laissez:
+    volumes: !override
+      - material:/material:ro
+      - laissez-ca:/laissez-ca
+    configs:
+      - source: laissez-github
+        target: /etc/laissez/laissez.toml
+    secrets: [github-app-key]
+
+configs:
+  # config/laissez.toml without the demo CA and the resolve table to the fake
+  # GitHub, and with the App's IDs.
+  laissez-github:
+    content: |
+      [proxy]
+      listen = "0.0.0.0:8443"
+      tls_cert_file = "/material/laissez.pem"
+      tls_key_file = "/material/laissez-key.pem"
+
+      [ca]
+      cert_file = "/laissez-ca/laissez-ca.pem"
+
+      [audit]
+      file = "-"
+
+      [jwt_svid]
+      audience = "laissez"
+
+      [[trust_domain]]
+      name = "omega.local"
+      x509_bundle_file = "/material/omega-x509-bundle.pem"
+      jwt_bundle_file = "/material/spiffe-bundle.json"
+
+      [github]
+      app_id = "${DEMO_GITHUB_APP_ID:?}"
+      private_key_file = "/run/secrets/github-app-key"
+
+      [[agent]]
+      spiffe_id = "spiffe://omega.local/agents/coder"
+        [agent.github]
+        installation_id = ${DEMO_GITHUB_APP_INSTALLATION_ID:?}
+        repositories = ["laissez"]
+        permissions = { contents = "read", metadata = "read" }
+
+secrets:
+  github-app-key:
+    file: ${DEMO_GITHUB_APP_PRIVATE_KEY_FILE:?}
