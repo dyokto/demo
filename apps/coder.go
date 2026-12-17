@@ -76,22 +76,8 @@ func runCoder() error {
 			reply(w, http.StatusInternalServerError, map[string]any{"error": err.Error()})
 			return
 		}
-		client := &http.Client{
-			Timeout: 15 * time.Second,
-			Transport: &http.Transport{
-				Proxy: http.ProxyURL(proxy),
-				// Used for the TLS session to laissez, where the X.509-SVID
-				// is the client certificate, and for the session inside the
-				// tunnel, which laissez terminates with its own CA.
-				TLSClientConfig: &tls.Config{
-					Certificates: []tls.Certificate{cert},
-					RootCAs:      roots,
-					MinVersion:   tls.VersionTLS12,
-				},
-			},
-		}
 		out := map[string]any{"txn_token": txn, "egress_url": target}
-		resp, err := client.Get(target)
+		resp, err := egressClient(proxy, cert, roots).Get(target)
 		if err != nil {
 			// Go reports a refused CONNECT with the proxy's status text
 			// ("Forbidden", "Proxy Authentication Required") as the error.
@@ -117,6 +103,25 @@ func runCoder() error {
 		reply(w, resp.StatusCode, out)
 	})
 	return serve(env("LISTEN", ":8080"), mux)
+}
+
+// egressClient sends requests through laissez at proxy with the X.509-SVID
+// cert.
+func egressClient(proxy *url.URL, cert tls.Certificate, roots *x509.CertPool) *http.Client {
+	return &http.Client{
+		Timeout: 15 * time.Second,
+		Transport: &http.Transport{
+			Proxy: http.ProxyURL(proxy),
+			// Used for the TLS session to laissez, where the X.509-SVID is
+			// the client certificate, and for the session inside the tunnel,
+			// which laissez terminates with its own CA.
+			TLSClientConfig: &tls.Config{
+				Certificates: []tls.Certificate{cert},
+				RootCAs:      roots,
+				MinVersion:   tls.VersionTLS12,
+			},
+		},
+	}
 }
 
 func loadRoots(files []string) (*x509.CertPool, error) {

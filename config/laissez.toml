@@ -1,5 +1,5 @@
-# laissez v0.2.0: the coder's only way out. Every key:
-# https://github.com/dyokto/laissez/blob/v0.2.0/examples/laissez.toml
+# laissez v0.3.0: the coder's only way out. Every key:
+# https://github.com/dyokto/laissez/blob/v0.3.0/examples/laissez.toml
 
 [proxy]
 listen = "0.0.0.0:8443"
@@ -24,7 +24,9 @@ resolve = [
 [jwt_svid]
 audience = "laissez"
 
-# omega's trust bundles, written by the setup job and read once at startup.
+# omega's trust bundles, written by the bundles service from omega's SPIFFE
+# bundle endpoint. laissez re-reads them at the bundle's spiffe_refresh_hint
+# (10s here) or every 5 minutes, whichever is sooner.
 [[trust_domain]]
 name = "omega.local"
 x509_bundle_file = "/material/omega-x509-bundle.pem"
@@ -33,6 +35,17 @@ jwt_bundle_file = "/material/spiffe-bundle.json"
 [github]
 app_id = "123456"
 private_key_file = "/material/github-app.pem"
+
+# Before its own [[agent]] table, laissez asks omega's AuthZEN PDP about
+# every CONNECT: subject Spiffe::"<agent's SPIFFE ID>", action CONNECT,
+# resource destination::"<host>:<port>" (policies/egress.cedar). A deny is a
+# 403; no answer is a 503.
+[pdp]
+endpoint = "https://omega.omega.local/access/v1/evaluation"
+ca_file = "/material/omega-ca.pem"
+client_cert_file = "/material/laissez-pdp.pem"
+client_key_file = "/material/laissez-pdp-key.pem"
+timeout_ms = 1000
 
 [[agent]]
 spiffe_id = "spiffe://omega.local/agents/coder"

@@ -44,12 +44,19 @@ services:
       - --data-dir=/var/lib/omega
       - --trust-domain=omega.local
       - --policy-dir=/etc/omega/policies
-      # HTTPS with a client certificate on every connection, and every
-      # PDP, issuance and audit call bound to the caller's SPIFFE ID.
+      # HTTPS, and every PDP, issuance and audit call needs a client
+      # certificate and is bound to the caller's SPIFFE ID. The public reads
+      # (health, bundles, discovery) need none: a SPIFFE bundle endpoint must
+      # not ask for one (SPIFFE Federation §5.2.2.3), and the bundles service
+      # below fetches omega's bundle that way (omega ADR 0012).
       - --tls-cert=/material/omega.pem
       - --tls-key=/material/omega-key.pem
       - --client-ca=/material/omega-ca.pem
       - --require-auth
+      - --client-cert-optional
+      # Down from omega's default of 5 minutes, so a CA rotation reaches
+      # laissez within seconds (scripts/rotate.sh).
+      - --spiffe-bundle-refresh-hint=10s
       # omega's one name: `iss` on every token it issues, and the
       # policy_decision_point in its AuthZEN metadata (AuthZEN 1.0 §9.1.1).
       # Everything reaches omega at this URL (the network alias below), so
@@ -65,8 +72,9 @@ services:
       - omega-data:/var/lib/omega
       - material:/material:ro
       - ./policies:/etc/omega/policies:ro
-    # Published on loopback for poking at omega by hand; every call needs
-    # one of the client certificates in the material volume.
+    # Published on loopback for poking at omega by hand; every call but the
+    # public reads needs one of the client certificates in the material
+    # volume.
     ports: ["127.0.0.1:8080:443"]
     networks:
       default:
@@ -83,6 +91,17 @@ services:
     user: "0:0"
     volumes: [material:/material]
     depends_on: [omega]
+
+  # Fetches omega's SPIFFE bundle from its bundle endpoint every
+  # spiffe_refresh_hint and rewrites spiffe-bundle.json and
+  # omega-x509-bundle.pem, which laissez re-reads (apps/bundles.go).
+  bundles:
+    <<: *apps
+    command: [bundles]
+    user: "0:0"
+    volumes: [material:/material]
+    depends_on:
+      setup: { condition: service_completed_successfully }
 
   # ---- enforcement --------------------------------------------------------------
   envoy:
@@ -121,7 +140,7 @@ services:
 
   laissez:
     build: { context: ., dockerfile: images/Dockerfile, target: laissez }
-    image: dyokto-demo/laissez:v0.2.0
+    image: dyokto-demo/laissez:v0.3.0
     user: "0:0"   # writes its CA certificate to the laissez-ca volume
     volumes:
       - ./config/laissez.toml:/etc/laissez/laissez.toml:ro

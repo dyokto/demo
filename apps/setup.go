@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"crypto/ecdsa"
 	"crypto/elliptic"
 	"crypto/rand"
@@ -23,9 +24,11 @@ import (
 // runSetup writes everything the other containers read at startup into
 // $OUT (the shared "material" volume):
 //
-//   - omega's trust bundles, fetched over mTLS once omega is up:
-//     spiffe-bundle.json (SPIFFE trust domain format, for visado and laissez)
-//     and omega-x509-bundle.pem (for laissez's mTLS check);
+//   - omega's trust bundles, once omega is up: spiffe-bundle.json (SPIFFE
+//     Trust Domain and Bundle format) and omega-x509-bundle.pem from omega's
+//     SPIFFE bundle endpoint, for laissez, which the bundles service then
+//     keeps current; omega-jwks.json (RFC 7517) from /v1/jwt/bundle, for
+//     portero and visado, which read it once;
 //   - a throwaway demo CA with server certificates for laissez's proxy
 //     listener and for the fake GitHub;
 //   - a GitHub App private key for laissez to sign App JWTs with;
@@ -46,18 +49,19 @@ func runSetup() error {
 	if err := waitHealthy(client, omega+"/healthz", 90*time.Second); err != nil {
 		return err
 	}
-	for name, path := range map[string]string{
-		"spiffe-bundle.json":    "/v1/spiffe-bundle",
-		"omega-x509-bundle.pem": "/v1/bundle",
-		"omega-jwks.json":       "/v1/jwt/bundle",
-	} {
-		body, err := get(client, omega+path)
-		if err != nil {
-			return err
-		}
-		if err := write(out, name, body); err != nil {
-			return err
-		}
+	bundles, err := newBundleEndpoint(out, omega, omegaEndpointID)
+	if err != nil {
+		return err
+	}
+	if err := bundles.fetch(context.Background()); err != nil {
+		return fmt.Errorf("SPIFFE bundle endpoint: %w", err)
+	}
+	jwks, err := get(client, omega+"/v1/jwt/bundle")
+	if err != nil {
+		return err
+	}
+	if err := write(out, "omega-jwks.json", jwks); err != nil {
+		return err
 	}
 
 	// The keys below are read once by the services that use them. Setup runs

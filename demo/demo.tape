@@ -43,7 +43,7 @@ Enter
 Wait
 Sleep 3s
 
-Type "# the coder goes out: laissez checks the coder's SVID against its policy"
+Type "# the coder goes out: laissez asks omega whether the coder may go there"
 Enter
 Wait
 Type "ask alice /web/example.com"

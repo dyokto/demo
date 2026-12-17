@@ -32,8 +32,17 @@ status=$(curl -sS -o "$body" -w '%{http_code}' "${auth[@]}" "$EDGE$path")
 if [[ $status == 2* ]]; then color='\033[32m'; else color='\033[38;5;202m'; fi
 printf "${color}HTTP %s\033[0m\n" "$status"
 
+# laissez answers the coder's CONNECT with a bare 403, so for a laissez deny
+# take omega's answer to laissez from omega's audit log.
+pdp=""
+if dest=$(jq -er 'select(.coder.denied_by == "laissez") | .coder.egress_url | sub("^https://"; "") | sub("/.*"; "") + ":443"' "$body" 2>/dev/null); then
+  pdp=$("$(dirname "$0")/omega" '/v1/audit?limit=10000' | jq -r --arg d "$dest" '
+    [.items[] | select(.kind == "access.evaluate" and .payload.request.resource == {type: "destination", id: $d})] |
+    last | "omega'"'"'s PDP answered \(.payload.response.decision)"')
+fi
+
 # One line per hop that saw the request.
-jq -r --arg status "$status" '
+jq -r --arg status "$status" --arg pdp "$pdp" '
   def row(who; verdict; detail): "  \(who | . + "        " | .[:8]) \(verdict | . + "        " | .[:8]) \(detail)";
   if has("planner") | not then
     if (.error // "" | startswith("token exchange")) then row("omega"; "refused"; .error)
@@ -45,7 +54,7 @@ jq -r --arg status "$status" '
     else
       row("visado"; "vouched"; "\(.coder.txn_token.tctx.agent) for \(.coder.txn_token.sub) (Txn-Token)"),
       if .coder.denied_by == "laissez" then
-        row("laissez"; "denied"; "CONNECT \(.coder.egress_url | sub("^https://"; "") | sub("/.*"; "")):443 is not in the coder'"'"'s policy")
+        row("laissez"; "denied"; "CONNECT \(.coder.egress_url | sub("^https://"; "") | sub("/.*"; "")):443: \($pdp)")
       elif .coder.github.full_name then
         row("laissez"; "minted"; "a token from the GitHub App -> api.github.com answered for \(.coder.github.full_name)")
       elif .coder.github.authorization_seen_by_gh then

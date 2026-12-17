@@ -8,9 +8,9 @@ http_listen = "0.0.0.0:8080"
 [pdp]
 # omega's issuer URL, which its AuthZEN metadata names as the PDP.
 url = "https://omega.omega.local"
-# portero v0.1.1 fetches /.well-known/authzen-configuration without its
-# client certificate, which omega refuses, so it would fall back to the
-# default path anyway. Fixed in dyokto/portero#37.
+# portero v0.1.1 fetches /.well-known/authzen-configuration without the CA
+# in ca_file, so the handshake fails and it would fall back to the default
+# path anyway. Fixed in dyokto/portero#37.
 discovery = false
 # omega runs with --require-auth: portero presents its certificate from the
 # pki job and trusts omega's CA.

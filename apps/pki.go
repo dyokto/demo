@@ -17,6 +17,9 @@ import (
 	"time"
 )
 
+// omegaEndpointID is the SPIFFE ID in omega's server certificate.
+const omegaEndpointID = "spiffe://omega.local/omega"
+
 // runPKI runs before omega. omega serves HTTPS with --require-auth, so every
 // caller needs a client certificate before omega can issue it anything.
 //
@@ -25,7 +28,9 @@ import (
 // that CA:
 //
 //   - omega's server certificate (DNS name omega.omega.local, its issuer
-//     URL, and localhost for the published port);
+//     URL, and localhost for the published port). It is also an X.509-SVID
+//     for omegaEndpointID, which is how the bundles service authenticates
+//     omega's bundle endpoint (SPIFFE Federation §5.2.2, https_spiffe);
 //   - a startup certificate for each workload and person. The planner and
 //     the coder renew theirs from omega right away (self-renewal is what
 //     omega allows under --require-auth); the others keep the one issued
@@ -49,7 +54,15 @@ func runPKI() error {
 	if err := write(out, "omega-ca.pem", certPEM(ca)); err != nil {
 		return err
 	}
-	server, serverKey, err := issue(ca, caKey, leaf{dns: []string{"omega.omega.local", "localhost"}, ips: []net.IP{net.IPv4(127, 0, 0, 1)}})
+	endpoint, err := url.Parse(omegaEndpointID)
+	if err != nil {
+		return err
+	}
+	server, serverKey, err := issue(ca, caKey, leaf{
+		dns:  []string{"omega.omega.local", "localhost"},
+		ips:  []net.IP{net.IPv4(127, 0, 0, 1)},
+		uris: []*url.URL{endpoint},
+	})
 	if err != nil {
 		return err
 	}
@@ -57,15 +70,16 @@ func runPKI() error {
 		return err
 	}
 	for name, id := range map[string]string{
-		"portero":   "spiffe://omega.local/peps/portero",
-		"visado":    "spiffe://omega.local/peps/visado",
-		"setup":     "spiffe://omega.local/demo/setup",
-		"runner":    "spiffe://omega.local/demo/runner",
-		"mustbreak": "spiffe://omega.local/demo/mustbreak",
-		"planner":   "spiffe://omega.local/agents/planner",
-		"coder":     "spiffe://omega.local/agents/coder",
-		"alice":     "spiffe://omega.local/humans/alice",
-		"bob":       "spiffe://omega.local/humans/bob",
+		"portero":     "spiffe://omega.local/peps/portero",
+		"visado":      "spiffe://omega.local/peps/visado",
+		"laissez-pdp": "spiffe://omega.local/peps/laissez",
+		"setup":       "spiffe://omega.local/demo/setup",
+		"runner":      "spiffe://omega.local/demo/runner",
+		"mustbreak":   "spiffe://omega.local/demo/mustbreak",
+		"planner":     "spiffe://omega.local/agents/planner",
+		"coder":       "spiffe://omega.local/agents/coder",
+		"alice":       "spiffe://omega.local/humans/alice",
+		"bob":         "spiffe://omega.local/humans/bob",
 	} {
 		u, err := url.Parse(id)
 		if err != nil {
