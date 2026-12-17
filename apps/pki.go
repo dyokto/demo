@@ -24,7 +24,8 @@ import (
 // omega's disk CA reads at startup), so omega signs with it, and issues from
 // that CA:
 //
-//   - omega's server certificate (DNS name omega);
+//   - omega's server certificate (DNS name omega.omega.local, its issuer
+//     URL, and localhost for the published port);
 //   - a startup certificate for each workload and person. The planner and
 //     the coder renew theirs from omega right away (self-renewal is what
 //     omega allows under --require-auth); the others keep the one issued
@@ -48,7 +49,7 @@ func runPKI() error {
 	if err := write(out, "omega-ca.pem", certPEM(ca)); err != nil {
 		return err
 	}
-	server, serverKey, err := issue(ca, caKey, leaf{dns: []string{"omega", "localhost"}, ips: []net.IP{net.IPv4(127, 0, 0, 1)}})
+	server, serverKey, err := issue(ca, caKey, leaf{dns: []string{"omega.omega.local", "localhost"}, ips: []net.IP{net.IPv4(127, 0, 0, 1)}})
 	if err != nil {
 		return err
 	}

@@ -15,4 +15,4 @@ path=${1:?usage: omega PATH}
 exec docker compose --progress quiet run --rm --no-deps -T --entrypoint curl runner \
   -fsS --cacert /material/omega-ca.pem \
   --cert /material/runner.pem --key /material/runner-key.pem \
-  "https://omega:8080$path"
+  "https://omega.omega.local$path"

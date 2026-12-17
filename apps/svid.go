@@ -165,7 +165,7 @@ func runToken(args []string) error {
 	if err != nil {
 		return err
 	}
-	_, token, err := mintJWTSVID(context.Background(), client, env("OMEGA_URL", "https://omega:8080"),
+	_, token, err := mintJWTSVID(context.Background(), client, env("OMEGA_URL", "https://omega.omega.local"),
 		"spiffe://omega.local/humans/"+args[0], audience)
 	if err != nil {
 		return err

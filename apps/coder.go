@@ -33,7 +33,7 @@ import (
 //	GET /web/{host}              https://{host}/
 func runCoder() error {
 	material := env("MATERIAL", "/material")
-	svid, err := newSVIDSource(context.Background(), env("OMEGA_URL", "https://omega:8080"),
+	svid, err := newSVIDSource(context.Background(), env("OMEGA_URL", "https://omega.omega.local"),
 		env("CODER_ID", "spiffe://omega.local/agents/coder"),
 		material+"/coder.pem", material+"/coder-key.pem", material+"/omega-ca.pem")
 	if err != nil {

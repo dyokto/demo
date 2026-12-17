@@ -8,7 +8,7 @@
 set -euo pipefail
 
 EDGE=${EDGE:-http://envoy:8000}
-OMEGA=${OMEGA:-https://omega:8080}
+OMEGA=${OMEGA:-https://omega.omega.local}
 MATERIAL=${MATERIAL:-/material}
 AUD=http://planner.omega.local
 failures=0

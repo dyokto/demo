@@ -26,7 +26,7 @@ func runPlanner() error {
 	plannerID := env("PLANNER_ID", "spiffe://omega.local/agents/planner")
 	coderURL := env("CODER_URL", "http://coder.omega.local")
 	audience := env("CODER_AUDIENCE", "http://coder.omega.local")
-	omegaURL := env("OMEGA_URL", "https://omega:8080")
+	omegaURL := env("OMEGA_URL", "https://omega.omega.local")
 	// The DPoP htu omega checks is its issuer URL, not the address it is
 	// reached on here.
 	omegaIssuer := env("OMEGA_ISSUER", "https://omega.omega.local")

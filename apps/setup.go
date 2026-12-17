@@ -35,7 +35,7 @@ import (
 // The keys are generated on the first run and are for this demo only.
 func runSetup() error {
 	out := env("OUT", "/material")
-	omega := env("OMEGA_URL", "https://omega:8080")
+	omega := env("OMEGA_URL", "https://omega.omega.local")
 	if err := os.MkdirAll(out, 0o755); err != nil {
 		return err
 	}
