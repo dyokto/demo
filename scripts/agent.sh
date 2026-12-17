@@ -16,7 +16,7 @@
 set -euo pipefail
 
 EDGE=${EDGE:-http://envoy:8000}
-OMEGA=${OMEGA:-https://omega:8080}
+OMEGA=${OMEGA:-https://omega.omega.local}
 MATERIAL=${MATERIAL:-/material}
 failures=0
 
@@ -50,7 +50,11 @@ last_visado_evaluation() {
 }
 
 printf '\033[1malice -> planner -> visado -> coder; visado asks omega'"'"'s AuthZEN PDP\033[0m\n\n'
-printf '%-28s %-9s %-44s %s\n' REQUEST DECISION 'CONTEXT.REASONS' VISADO
+# Two sources, kept apart: what the planner received from visado, and what
+# the PDP answered visado, read from omega's audit log. The planner never
+# sees the PDP's context.
+printf '%-28s %-30s %s\n' '' 'THE AGENT GOT' "THE PDP ANSWERED (omega's audit log)"
+printf '%-28s %-30s %-9s %s\n' REQUEST 'STATUS AND CODE' DECISION CONTEXT.REASONS
 
 # ask PATH WANT_DECISION WANT_REASONS WANT_VISADO
 ask() {
@@ -64,7 +68,7 @@ ask() {
   if jq -e '.denied_by == "visado"' <<<"$body" >/dev/null; then
     visado="$(jq -r .coder_status <<<"$body") $(jq -r .coder.error <<<"$body")"
   else
-    visado="allowed, Txn-Token for $(jq -r '.coder.txn_token.sub | sub("spiffe://omega.local/humans/"; "")' <<<"$body")"
+    visado="$(jq -r .coder_status <<<"$body"), Txn-Token for $(jq -r '.coder.txn_token.sub | sub("spiffe://omega.local/humans/"; "")' <<<"$body")"
   fi
   ok=ok
   if [[ $decision != "$want_decision" || $reasons != "$want_reasons" || $visado != "$want_visado" ]]; then
@@ -72,14 +76,14 @@ ask() {
     failures=$((failures + 1))
   fi
   if [[ $ok == ok ]]; then color='\033[32m'; else color='\033[31m'; fi
-  printf "%-28s ${color}%-9s\033[0m %-44s %s\n" "GET $path" "$decision" "$reasons" "$visado"
+  printf "%-28s %-30s ${color}%-9s\033[0m %s\n" "GET $path" "$visado" "$decision" "$reasons"
   if [[ $ok != ok ]]; then
     printf '   \033[31mFAIL\033[0m want %s / %s / %s (edge answered %s)\n' \
       "$want_decision" "$want_reasons" "$want_visado" "$status"
   fi
 }
 
-ask /github/dyokto/laissez true planner-may-ask-coder-for-the-laissez-repo "allowed, Txn-Token for alice"
+ask /github/dyokto/laissez true planner-may-ask-coder-for-the-laissez-repo "200, Txn-Token for alice"
 ask /github/dyokto/omega false - "403 pdp.deny"
 ask /admin false no-agent-may-ask-the-coder-for-admin "403 pdp.deny"
 
