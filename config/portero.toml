@@ -6,10 +6,11 @@ grpc_listen = "0.0.0.0:9191"
 http_listen = "0.0.0.0:8080"
 
 [pdp]
-url = "https://omega:8080"
-# omega's /.well-known/authzen-configuration names its issuer URL as the PDP,
-# which is not the address used inside this network, and portero refuses
-# metadata that names another PDP. Use the default path.
+# omega's issuer URL, which its AuthZEN metadata names as the PDP.
+url = "https://omega.omega.local"
+# portero v0.1.1 fetches /.well-known/authzen-configuration without its
+# client certificate, which omega refuses, so it would fall back to the
+# default path anyway. Fixed in dyokto/portero#37.
 discovery = false
 # omega runs with --require-auth: portero presents its certificate from the
 # pki job and trusts omega's CA.

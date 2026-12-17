@@ -16,7 +16,7 @@ kid = "txn-1"
 jwk_file = "/material/visado-txn.jwk.json"
 
 [pdp]
-endpoint = "https://omega:8080/access/v1/evaluation"
+endpoint = "https://omega.omega.local/access/v1/evaluation"
 timeout_ms = 1000
 # omega runs with --require-auth: visado presents its certificate from the
 # pki job and trusts omega's CA.

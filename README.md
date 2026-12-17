@@ -43,7 +43,7 @@ cd demo
 make up
 ```
 
-That builds omega, downloads the four releases, starts ten containers and waits until they are up. Envoy's edge is on `127.0.0.1:8000` and omega on `127.0.0.1:8080` (HTTPS, client certificate required).
+That builds omega, downloads the four releases, starts ten containers and waits until they are up. Envoy's edge is on `127.0.0.1:8000` and omega on `127.0.0.1:8080` (HTTPS, client certificate required). Inside the networks every container reaches omega at its issuer URL, `https://omega.omega.local`.
 
 ### 2. Ask as nobody, then as bob
 
@@ -142,8 +142,8 @@ Running the projects together showed these gaps. Each is a change in one project
 
 - **omega agents cannot hand out workload SVIDs under `--require-auth`.** omega lets a caller get SVIDs only for its own SPIFFE ID, and an agent asking for a workload it attested is not that. So the planner and the coder start from certificates the pki job writes and renew them at omega themselves, instead of using the SPIFFE Workload API ([dyokto/omega#277](https://github.com/dyokto/omega/issues/277)).
 - **laissez does not ask omega.** Its policy is a local TOML table ([dyokto/laissez#12](https://github.com/dyokto/laissez/issues/12)). laissez's design notes plan RFC 8693 token exchange against omega; v0.2.0 does not have it yet.
-- **Trust bundles are files read once.** visado and laissez read omega's bundles at startup (a setup job fetches them), so an omega key rotation needs a restart ([dyokto/visado#70](https://github.com/dyokto/visado/issues/70), [dyokto/laissez#11](https://github.com/dyokto/laissez/issues/11)). portero reads omega's JWKS from a file too: it can fetch a JWKS by URL, but not with a client certificate, which omega asks for on every connection.
-- **portero cannot use omega's AuthZEN discovery here.** omega's `/.well-known/authzen-configuration` names its `--issuer-url` as the PDP, which is not the address portero reaches it on, so portero runs with `discovery = false`.
+- **Trust bundles are files read once.** visado and laissez read omega's bundles at startup (a setup job fetches them), so an omega key rotation needs a restart ([dyokto/visado#70](https://github.com/dyokto/visado/issues/70), [dyokto/laissez#11](https://github.com/dyokto/laissez/issues/11)). portero reads omega's JWKS from a file too: v0.1.1 can fetch a JWKS by URL, but not with a client certificate, which omega asks for on every connection ([dyokto/portero#37](https://github.com/dyokto/portero/pull/37) adds that, with a refresh in the background; it waits on a portero release).
+- **portero does not use omega's AuthZEN discovery yet.** Every container reaches omega at its issuer URL, `https://omega.omega.local`, which omega's `/.well-known/authzen-configuration` names as the PDP, as AuthZEN 1.0 §9.2.3 requires. But portero v0.1.1 fetches that document without its client certificate, which omega refuses, so it runs with `discovery = false` until the release with [dyokto/portero#37](https://github.com/dyokto/portero/pull/37).
 - **The two PEPs name things differently.** portero sends `Spiffe::"<id>"` and `route::"<template>"`, visado sends `client::"<id>"` and `http_resource::"<url>"`. One Cedar policy set has to speak both, and only `Spiffe` principals get omega's domain membership.
 
 ## Shortcuts

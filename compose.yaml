@@ -40,7 +40,7 @@ services:
     user: "0:0"
     command:
       - server
-      - --http-addr=0.0.0.0:8080
+      - --http-addr=0.0.0.0:443
       - --data-dir=/var/lib/omega
       - --trust-domain=omega.local
       - --policy-dir=/etc/omega/policies
@@ -50,8 +50,10 @@ services:
       - --tls-key=/material/omega-key.pem
       - --client-ca=/material/omega-ca.pem
       - --require-auth
-      # Sets `iss` on JWT-SVIDs, which portero requires. It is only a name
-      # here; inside the network omega is reached as https://omega:8080.
+      # omega's one name: `iss` on every token it issues, and the
+      # policy_decision_point in its AuthZEN metadata (AuthZEN 1.0 §9.1.1).
+      # Everything reaches omega at this URL (the network alias below), so
+      # the metadata matches the URL it was fetched from (§9.2.3).
       - --issuer-url=https://omega.omega.local
       # The planner exchanges the person's token, which portero checked for
       # the planner's audience, so omega accepts that audience as a
@@ -65,8 +67,12 @@ services:
       - ./policies:/etc/omega/policies:ro
     # Published on loopback for poking at omega by hand; every call needs
     # one of the client certificates in the material volume.
-    ports: ["127.0.0.1:8080:8080"]
-    networks: [default, pep]
+    ports: ["127.0.0.1:8080:443"]
+    networks:
+      default:
+        aliases: [omega.omega.local]
+      pep:
+        aliases: [omega.omega.local]
     depends_on:
       pki: { condition: service_completed_successfully }
 
