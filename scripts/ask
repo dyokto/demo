@@ -46,7 +46,9 @@ jq -r --arg status "$status" '
       row("visado"; "vouched"; "\(.coder.txn_token.tctx.agent) for \(.coder.txn_token.sub) (Txn-Token)"),
       if .coder.denied_by == "laissez" then
         row("laissez"; "denied"; "CONNECT \(.coder.egress_url | sub("^https://"; "") | sub("/.*"; "")):443 is not in the coder'"'"'s policy")
-      elif .coder.github then
+      elif .coder.github.full_name then
+        row("laissez"; "minted"; "a token from the GitHub App -> api.github.com answered for \(.coder.github.full_name)")
+      elif .coder.github.authorization_seen_by_gh then
         row("laissez"; "minted"; "\(.coder.github.authorization_seen_by_gh) -> \(.coder.github.host)\(.coder.github.path)")
       else
         row("coder"; $status; (.coder.error // "-"))

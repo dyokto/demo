@@ -103,7 +103,7 @@ Each line is a different checkpoint:
 
 1. portero verified alice's token and omega allowed her, so the planner got the request with her SPIFFE ID in `X-Portero-Subject`.
 2. The planner exchanged alice's token at omega (`POST /v1/token/exchange`, over mTLS with its own X.509-SVID) for a delegated token: `sub` is alice, `act.sub` and `client_id` are the planner, and it is bound to the planner's DPoP key. It called the coder with that token and a DPoP proof. visado checked the proof, checked that the actor in `act` is the caller, and asked omega whether the planner may make this call for alice ([policies/mesh.cedar](policies/mesh.cedar)). On an allow it replaced the token with a Transaction Token for alice that the coder verifies.
-3. The coder called `api.github.com` through laissez with its X.509-SVID, which it renews at omega over mTLS. It holds no GitHub credential: laissez minted an installation token for it, scoped by `config/laissez.toml` to the `laissez` repository, read-only. The fake GitHub echoes back the token it received.
+3. The coder called `api.github.com` through laissez with its X.509-SVID, which it renews at omega over mTLS. It holds no GitHub credential: laissez minted an installation token for it, scoped by `config/laissez.toml` to the `laissez` repository, read-only. The fake GitHub echoes back the token it received. With a real GitHub App (see [Shortcuts](#shortcuts)) the line reads `a token from the GitHub App -> api.github.com answered for dyokto/laissez`.
 
 ### 4. Ask for what one of the checkpoints refuses
 
@@ -175,12 +175,13 @@ Running the projects together showed these gaps. Each is a change in one project
 - alice and bob get their JWT-SVIDs from omega's `POST /v1/svid/jwt` with those certificates. In a deployment people sign in through omega's OIDC federation.
 - The planner's actor token for the exchange is not bound to its certificate. omega checks that the actor token's `sub` is the mTLS caller, so the token is useless without the planner's key. A certificate-bound one would make omega bind the exchanged token to the certificate too, and visado accepts only DPoP-bound tokens.
 - omega accepts tokens for the planner's audience as token-exchange subjects (`--token-exchange-audience`), so the planner can exchange the token alice sent it.
-- GitHub is a fake. laissez signs real GitHub App JWTs with a throwaway key; the fake does not check them.
+- GitHub is a fake unless a real GitHub App is configured. With `DEMO_GITHUB_APP_ID`, `DEMO_GITHUB_APP_INSTALLATION_ID` and `DEMO_GITHUB_APP_PRIVATE_KEY_FILE` set, `make` adds [compose.github.yaml](compose.github.yaml): laissez mints real installation tokens and the coder's request reaches api.github.com. The key is mounted into laissez only. CI does this with the repository's secrets on pushes, the weekly run and pull requests from this repository, using an App installed on `dyokto/laissez` alone with read access to contents and metadata. Without them (fork pull requests, a local run) laissez signs App JWTs with a throwaway key and the fake does not check them. `make up` prints which one is running.
 - All keys are generated on the first run into the `material` volume and are readable by every container. `make down` deletes them.
 
 ## Layout
 
 - [compose.yaml](compose.yaml): the services and the two networks (`pep` is internal: only Envoy, the PEPs and omega)
+- [compose.github.yaml](compose.github.yaml): laissez with a real GitHub App instead of the fake
 - [config/](config/): Envoy, portero, visado and laissez configuration
 - [policies/](policies/): the Cedar policies omega loads
 - [apps/](apps/): the planner, the coder, the fake GitHub, the pki job and the setup job (Go, standard library only)

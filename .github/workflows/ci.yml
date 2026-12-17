@@ -37,6 +37,27 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # The real GitHub App when the secrets are there (pushes, the weekly
+      # run, pull requests from this repository), the fake GitHub otherwise.
+      - name: choose GitHub
+        env:
+          APP_ID: ${{ secrets.DEMO_GITHUB_APP_ID }}
+          INSTALLATION_ID: ${{ secrets.DEMO_GITHUB_APP_INSTALLATION_ID }}
+          PRIVATE_KEY: ${{ secrets.DEMO_GITHUB_APP_PRIVATE_KEY }}
+        run: |
+          if [[ -n $APP_ID && -n $INSTALLATION_ID && -n $PRIVATE_KEY ]]; then
+            key="$RUNNER_TEMP/github-app.pem"
+            (umask 077 && printf '%s\n' "$PRIVATE_KEY" >"$key")
+            {
+              echo "COMPOSE_FILE=compose.yaml:compose.github.yaml"
+              echo "DEMO_GITHUB_APP_ID=$APP_ID"
+              echo "DEMO_GITHUB_APP_INSTALLATION_ID=$INSTALLATION_ID"
+              echo "DEMO_GITHUB_APP_PRIVATE_KEY_FILE=$key"
+            } >>"$GITHUB_ENV"
+            echo "GitHub: real GitHub App"
+          else
+            echo "GitHub: fake GitHub (no App secrets in this run)"
+          fi
       - name: start the stack
         run: docker compose up -d --build --wait
       - name: the agent's requests through visado (make agent)
@@ -48,4 +69,6 @@ jobs:
         run: docker compose logs --no-color
       - name: stop
         if: always()
-        run: docker compose down -v
+        run: |
+          docker compose down -v
+          rm -f "$RUNNER_TEMP/github-app.pem"
