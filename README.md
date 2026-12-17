@@ -2,6 +2,29 @@
 
 One request through five [dyokto](https://github.com/dyokto) projects: [omega](https://github.com/dyokto/omega) issues every identity and makes every decision, [portero](https://github.com/dyokto/portero) and [visado](https://github.com/dyokto/visado) enforce those decisions in front of two agents, [laissez](https://github.com/dyokto/laissez) holds the credentials at the egress, and [mustbreak](https://github.com/dyokto/mustbreak) checks that the pieces refuse what the specs say they must refuse.
 
+## One command
+
+Needs Docker with Compose v2.
+
+```sh
+git clone https://github.com/dyokto/demo && cd demo
+make agent
+```
+
+```text
+alice -> planner -> visado -> coder; visado asks omega's AuthZEN PDP
+
+                             THE AGENT GOT                  THE PDP ANSWERED (omega's audit log)
+REQUEST                      STATUS AND CODE                DECISION  CONTEXT.REASONS
+GET /github/dyokto/laissez   200, Txn-Token for alice       true      planner-may-ask-coder-for-the-laissez-repo
+GET /github/dyokto/omega     403 pdp.deny                   false     -
+GET /admin                   403 pdp.deny                   false     no-agent-may-ask-the-coder-for-admin
+```
+
+alice asks the planner for three things. The planner calls the coder through visado, and visado asks omega's AuthZEN PDP whether the planner may make that call for alice. On the left is what the planner got back. On the right is omega's answer to visado, taken from omega's audit log; visado does not pass it on, so the agent never sees it. `context.reasons` is omega's own field and names the policies in [policies/mesh.cedar](policies/mesh.cedar) that decided.
+
+`make agent` starts the stack, runs [scripts/agent.sh](scripts/agent.sh), stops the stack, and fails if a row is not what it expects. CI runs it on every pull request.
+
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
   <img alt="Terminal: nobody gets 401 and bob gets 403 from portero; alice gets 200, with portero letting her in, visado vouching for the planner acting for alice with a Txn-Token and laissez minting a GitHub token for the coder; alice's /admin request is denied by visado and her example.com request is denied by laissez at CONNECT" src="demo/demo-light.gif" width="800">
@@ -99,7 +122,7 @@ HTTP 403
   laissez  denied   CONNECT example.com:443 is not in the coder's policy
 ```
 
-alice may use the planner, but omega does not let the planner ask the coder for `/admin`, for her or anyone. For `example.com`, omega allows the hop and laissez refuses the connection, because its policy names only GitHub for the coder.
+alice may use the planner, but omega does not let the planner ask the coder for `/admin`, for her or anyone: a forbid policy in [policies/mesh.cedar](policies/mesh.cedar) says so. For `example.com`, omega allows the hop and laissez refuses the connection, because its policy names only GitHub for the coder.
 
 ### 5. Look at what was recorded
 
@@ -134,7 +157,7 @@ PASS   MB-18  MUST      JWT access token with alg none, or HS256 keyed with the 
 make down
 ```
 
-`make demo` does steps 1, 6 and 7 in one go; CI runs it on every pull request and weekly.
+`make demo` does steps 1, 6 and 7 in one go, starting with the `make agent` table; CI runs it on every pull request and weekly.
 
 ## What is not connected yet
 
@@ -163,6 +186,7 @@ Running the projects together showed these gaps. Each is a change in one project
 - [apps/](apps/): the planner, the coder, the fake GitHub, the pki job and the setup job (Go, standard library only)
 - [scripts/ask](scripts/ask): one request, one line per checkpoint
 - [scripts/omega](scripts/omega): GET a path on omega with the runner's certificate
+- [scripts/agent.sh](scripts/agent.sh): the three requests behind `make agent`
 - [scripts/demo.sh](scripts/demo.sh): the runner behind `make run`
 - [demo/](demo/): the terminal recording (`make demo-gif`, from the dyokto/.github demo kit)
 - [images/](images/): the Dockerfile and the pinned release list

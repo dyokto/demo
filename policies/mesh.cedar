@@ -24,4 +24,13 @@ permit (
   context.principal.id == "spiffe://omega.local/humans/alice"
 };
 
-// Nothing permits /admin, so visado gets a deny for it.
+// No agent asks the coder for /admin, for anyone. A forbid rather than a
+// missing permit, so omega names this policy in the decision's
+// context.reasons. Nothing permits /github/dyokto/omega either, and that
+// deny comes with no context at all.
+@id("no-agent-may-ask-the-coder-for-admin")
+forbid (
+  principal,
+  action,
+  resource == http_resource::"http://coder.omega.local/admin"
+);

@@ -39,6 +39,8 @@ jobs:
           persist-credentials: false
       - name: start the stack
         run: docker compose up -d --build --wait
+      - name: the agent's requests through visado (make agent)
+        run: docker compose run --rm --entrypoint /demo/agent.sh runner
       - name: run the demo
         run: docker compose run --rm runner
       - name: logs

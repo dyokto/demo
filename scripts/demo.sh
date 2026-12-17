@@ -67,13 +67,11 @@ jwt_svid() {
 ALICE=$(jwt_svid alice "$AUD")
 BOB=$(jwt_svid bob "$AUD")
 
-bold "waiting for the whole path to answer"
-for _ in $(seq 1 90); do
-  code=$(curl -s -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $ALICE" "$EDGE/github/dyokto/laissez" || true)
-  [[ $code == 200 ]] && break
-  sleep 1
-done
-note "alice and bob hold JWT-SVIDs from omega (aud $AUD); the path answers $code"
+bold "0. the agent's requests through visado (make agent)"
+# Waits for the whole path to answer, then prints the PDP's decision and
+# visado's answer for three requests.
+if /demo/agent.sh; then :; else failures=$((failures + 1)); fi
+note "alice and bob hold JWT-SVIDs from omega (aud $AUD)"
 
 bold "1. portero at the edge: who is asking?"
 expect 401 "no token" "$EDGE/github/dyokto/laissez"
