@@ -27,7 +27,7 @@ alice asks the planner for three things. The planner calls the coder through vis
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="demo/demo-dark.gif">
-  <img alt="Terminal: nobody gets 401 and bob gets 403 from portero; alice gets 200, with portero letting her in, visado vouching for the planner acting for alice with a Txn-Token and laissez minting a GitHub token for the coder; alice's /admin request is denied by visado and her example.com request is denied by omega's PDP at laissez's CONNECT" src="demo/demo-light.gif" width="800">
+  <img alt="Terminal: the make agent table first, with what the planner got from visado and what omega's PDP answered for three requests; then nobody gets 401 and bob gets 403 from portero; alice gets 200, with portero letting her in, visado vouching for the planner acting for alice with a Txn-Token and laissez minting a GitHub token for the coder; alice's /admin request is denied by visado and her example.com request is denied by omega's PDP at laissez's CONNECT" src="demo/demo-light.gif" width="800">
 </picture>
 
 Status: a demo, not a deployment. It runs on one machine with Docker, uses throwaway keys, and takes the shortcuts listed under [Shortcuts](#shortcuts).
