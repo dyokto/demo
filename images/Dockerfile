@@ -8,6 +8,8 @@
 ARG GO_IMAGE=golang:1.27.4-alpine@sha256:70bd7ddea8b6cbe5d6943cde279d6b67feb10cc924fb9100d1d8757c1575b280
 ARG ALPINE_IMAGE=alpine:3.23@sha256:469c9ea410b9215eaee7976ba6c0639039b444be8e5d638f7abbada189971eb2
 ARG CC_IMAGE=gcr.io/distroless/cc-debian12:nonroot@sha256:9dac0a79194e45a7da0158a9c6da57b217585af0786db3845d1f0ec1a0dd182f
+# visado's Linux release binaries need glibc 2.38 or later; Debian 12 has 2.36.
+ARG CC13_IMAGE=gcr.io/distroless/cc-debian13:nonroot@sha256:147226966a55b5d45e282d5c504872f2b0abcc2ef2a3a7eba44f8e175f872bdd
 ARG STATIC_IMAGE=gcr.io/distroless/static-debian12:nonroot@sha256:afa5c872c891853ca7fcf1f12c3edb23f7eeef36189728842dd51042ff57f7ab
 
 # ---- release downloads -------------------------------------------------------
@@ -33,7 +35,7 @@ COPY --from=releases /out/portero /usr/local/bin/portero
 ENTRYPOINT ["/usr/local/bin/portero"]
 CMD ["/etc/portero/portero.toml"]
 
-FROM ${CC_IMAGE} AS visado
+FROM ${CC13_IMAGE} AS visado
 COPY --from=releases /out/visado /usr/local/bin/visado
 ENTRYPOINT ["/usr/local/bin/visado"]
 CMD ["/etc/visado/visado.toml"]
