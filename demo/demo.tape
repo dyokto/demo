@@ -1,5 +1,8 @@
-# One request through omega, portero, visado and laissez, then the three places
-# it can be refused. Rendered by demo/render.sh (dyokto/.github demo-kit).
+# The `make agent` table, then one request through omega, portero, visado and
+# laissez, and the three places it can be refused. Rendered by demo/render.sh
+# (dyokto/.github demo-kit).
+# Wider than the demo-kit default so the `make agent` table fits on one line.
+Set Width 1280
 Require docker
 Require jq
 
@@ -7,6 +10,20 @@ Hide
 Type "source demo/setup.sh"
 Enter
 Wait+Screen@10m /SETUP_OK/
+Type "clear"
+Enter
+Wait
+Show
+
+Type "# make agent: three requests through visado, and what omega's PDP answered"
+Enter
+Wait
+Type "agent"
+Enter
+Wait
+Sleep 6s
+
+Hide
 Type "clear"
 Enter
 Wait

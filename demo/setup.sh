@@ -10,6 +10,11 @@ demo_cleanup() {
   docker compose down -v --remove-orphans >/dev/null 2>&1
 }
 
+# What `make agent` runs, on the stack that is already up.
+agent() {
+  docker compose run --rm --entrypoint /demo/agent.sh runner 2>/dev/null
+}
+
 export PATH="$PWD/scripts:$PATH"
 export PS1=$'\[\e[38;5;202m\]$\[\e[0m\] '
 log=$(mktemp)
