@@ -130,7 +130,7 @@ services:
 
   visado:
     build: { context: ., dockerfile: images/Dockerfile, target: visado }
-    image: dyokto-demo/visado:v0.5.1
+    image: dyokto-demo/visado:v0.6.1
     volumes:
       - ./config/visado.toml:/etc/visado/visado.toml:ro
       - material:/material:ro

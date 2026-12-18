@@ -3,8 +3,8 @@
 # (gh api repos/dyokto/<repo>/releases/tags/<tag> -q '.assets[].digest').
 portero amd64 https://github.com/dyokto/portero/releases/download/v0.1.1/portero-v0.1.1-x86_64-unknown-linux-gnu.tar.gz de3f6707fe10827eef594d85e677260ec1aee1404d0d37049c535047c1d7e94f
 portero arm64 https://github.com/dyokto/portero/releases/download/v0.1.1/portero-v0.1.1-aarch64-unknown-linux-gnu.tar.gz 1c7a4da44c5058fd58229c93772f950a2485eff9430e2d146769e42caf38e65d
-visado amd64 https://github.com/dyokto/visado/releases/download/v0.5.1/visado-v0.5.1-x86_64-unknown-linux-gnu.tar.gz 4263700e74116e075145aeae893a416e6320da5e5acfaf1be3f151c9e0e8e7e4
-visado arm64 https://github.com/dyokto/visado/releases/download/v0.5.1/visado-v0.5.1-aarch64-unknown-linux-gnu.tar.gz d61d4eb713ef6637de6695991c8cad80c4538ac908a9947e74c1b6b76202bf8c
+visado amd64 https://github.com/dyokto/visado/releases/download/v0.6.1/visado-v0.6.1-x86_64-unknown-linux-gnu.tar.gz 6b1e974262a4e1d73d19afb77a564a45ed06eaed8a6e814af3734716f5030b8d
+visado arm64 https://github.com/dyokto/visado/releases/download/v0.6.1/visado-v0.6.1-aarch64-unknown-linux-gnu.tar.gz 373faa963f9c0fd2aab5d0bf01081c76c40a452eef2dba6143a84b588c43d472
 laissez amd64 https://github.com/dyokto/laissez/releases/download/v0.3.0/laissez-0.3.0-linux-amd64.tar.gz 60131b67e949368aa92e605628b98218f6a9291a0c0d4d5354e6eb5aa863fd37
 laissez arm64 https://github.com/dyokto/laissez/releases/download/v0.3.0/laissez-0.3.0-linux-arm64.tar.gz a954c850343c8cf3954e98013a1a6b55d4f1dc1af17ac0bb2c17c933996d3560
 mustbreak amd64 https://github.com/dyokto/mustbreak/releases/download/v0.1.3/mustbreak-0.1.3-linux-amd64.tar.gz e39ef468a2f6a58ce77631a491223630b34768ba4f095c1a97e3229bb6b3749e

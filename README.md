@@ -48,7 +48,7 @@ Three checkpoints, one source of identity and policy:
 | --- | --- | --- |
 | omega | v0.17.0, built from the tag | SPIFFE issuer for alice, bob, the planner and the coder, with `--require-auth`: every PDP, issuance and audit call comes over mTLS and is bound to the caller's SPIFFE ID; SPIFFE bundle endpoint, which needs no client certificate (`--client-cert-optional`); RFC 8693 token exchange that turns alice's token into one the planner holds for her; AuthZEN 1.0 PDP with the Cedar policies in [policies/](policies/); hash-chained audit log of every decision |
 | portero | v0.1.1, release binary | Envoy ext_authz at the edge: verifies the person's JWT-SVID against omega's JWKS and asks omega over mTLS |
-| visado | v0.5.1, release binary | Envoy ext_authz between agents: verifies the planner's DPoP-bound delegated token against omega's JWKS and its RFC 8693 `act` chain, asks omega over mTLS, and passes a Transaction Token (draft-ietf-oauth-transaction-tokens-11) for alice to the coder |
+| visado | v0.6.1, release binary | Envoy ext_authz between agents: verifies the planner's DPoP-bound delegated token against omega's JWKS, which it fetches from omega over mTLS every 10 seconds, and its RFC 8693 `act` chain, asks omega over mTLS, and passes a Transaction Token (draft-ietf-oauth-transaction-tokens-11) for alice to the coder |
 | laissez | v0.3.0, release binary | The coder's egress: authenticates it by its omega X.509-SVID, asks omega over mTLS whether it may connect, and attaches a GitHub token it mints for that SVID. Re-reads omega's trust bundle, which the bundles service keeps current from omega's bundle endpoint |
 | mustbreak | v0.1.3, release binary | Negative tests against omega's PDP and against the edge |
 
@@ -162,6 +162,8 @@ make rotate
    the bundles service wrote spiffe_sequence 2; laissez re-read it:
       laissez-1  | time=... level=INFO msg="trust bundle reloaded" trust_domain=omega.local file=/material/omega-x509-bundle.pem
       laissez-1  | time=... level=INFO msg="trust bundle reloaded" trust_domain=omega.local file=/material/spiffe-bundle.json keys=2
+   visado fetched omega's JWKS with the next CA's key:
+      visado  ... trusted keys changed (oauth_issuers https://omega.omega.local)
 
 == 2. omega activates it
    omega now signs with the new CA
@@ -170,11 +172,16 @@ make rotate
    the coder's new SVID is signed by "Omega Local CA", not by the CA laissez started with
    laissez accepted it: GET https://api.github.com/repos/dyokto/laissez -> 200, GitHub saw "Bearer ghs_minted_by_laissez_for_coder"
    laissez was not restarted (started at ...)
+
+== 4. alice's request goes through visado with a token from the new CA
+   alice's token is signed with kid ..., which was not in omega's JWKS at startup
+   visado vouched for spiffe://omega.local/agents/planner acting for spiffe://omega.local/humans/alice; the coder answered 200
+   visado was not restarted (started at ...)
 ```
 
 [scripts/rotate.sh](scripts/rotate.sh) runs omega's three-step CA rotation (omega ADR 0019) up to the second step. `omega ca prepare` and a SIGHUP put the next CA in omega's bundle with a higher `spiffe_sequence`. The bundles service ([apps/bundles.go](apps/bundles.go)) fetches the bundle from omega's SPIFFE bundle endpoint every `spiffe_refresh_hint` (10 seconds here), authenticating omega's server certificate as the X.509-SVID `spiffe://omega.local/omega` against the last bundle it fetched (SPIFFE Federation §5.2.2, `https_spiffe`). It refuses a bundle whose `spiffe_sequence` is not above the one it has, and replaces `spiffe-bundle.json` and `omega-x509-bundle.pem` with a rename, which laissez re-reads at the same interval. After `omega ca activate` the coder gets an SVID from the new CA, and laissez takes it without a restart. With the bundles service stopped and the same steps run by hand, laissez refuses that SVID in the handshake (`X509-SVID chain: x509: certificate signed by unknown authority`).
 
-After a rotation portero and visado refuse the tokens omega signs with the new CA until they are restarted, since they read omega's JWKS once (see the gaps below). `make demo` rotates last for that reason.
+visado fetches omega's JWKS (`GET /v1/jwt/bundle`) every 10 seconds over mTLS, so the next CA's key is in it after the prepare step. After the activation, alice's token from the new CA goes straight to the planner, and visado accepts the delegated token omega signs with that key, without a restart. With visado on the JWKS file the setup job wrote at startup (`jwks_file`), the same step gets 401 from visado. portero still reads omega's JWKS once (see the gaps below), so the request skips it, and `make demo` rotates last.
 
 ### 8. Stop
 
@@ -189,7 +196,7 @@ make down
 Running the projects together showed these gaps. Each is a change in one project, not in this demo.
 
 - **omega agents cannot hand out workload SVIDs under `--require-auth`.** omega lets a caller get SVIDs only for its own SPIFFE ID, and an agent asking for a workload it attested is not that. So the planner and the coder start from certificates the pki job writes and renew them at omega themselves, instead of using the SPIFFE Workload API ([dyokto/omega#277](https://github.com/dyokto/omega/issues/277)).
-- **visado and portero read omega's JWKS once.** The setup job writes it to a file at startup, so after an omega key rotation both refuse new tokens until they are restarted ([dyokto/visado#70](https://github.com/dyokto/visado/issues/70)). portero v0.1.1 can fetch a JWKS by URL, but has no setting for the CA that signed omega's server certificate ([dyokto/portero#37](https://github.com/dyokto/portero/pull/37) adds one, with a refresh in the background; the demo still pins v0.1.1).
+- **portero reads omega's JWKS once.** The setup job writes it to a file at startup, so after an omega key rotation portero refuses new tokens until it is restarted. portero v0.1.1 can fetch a JWKS by URL, but has no setting for the CA that signed omega's server certificate ([dyokto/portero#37](https://github.com/dyokto/portero/pull/37) adds one, with a refresh in the background; the demo still pins v0.1.1).
 - **omega's own TLS does not follow its CA rotation.** omega's server certificate comes from the pki job, and `--client-ca` is a file read at startup. So after `omega ca activate`, a workload that renews its SVID from the new CA cannot call omega with it until omega is restarted with a new `--client-ca`, and `omega ca retire` would leave omega serving a certificate from a CA its own bundle no longer has, which the bundles service would then refuse. `make rotate` stops after the activation.
 - **portero does not use omega's AuthZEN discovery yet.** Every container reaches omega at its issuer URL, `https://omega.omega.local`, which omega's `/.well-known/authzen-configuration` names as the PDP, as AuthZEN 1.0 §9.2.3 requires. But portero v0.1.1 fetches that document without the CA in `pdp.ca_file`, so the handshake fails, and it runs with `discovery = false` until the release with [dyokto/portero#37](https://github.com/dyokto/portero/pull/37).
 - **The two PEPs name things differently.** portero sends `Spiffe::"<id>"` and `route::"<template>"`, visado sends `client::"<id>"` and `http_resource::"<url>"`. One Cedar policy set has to speak both, and only `Spiffe` principals get omega's domain membership.
