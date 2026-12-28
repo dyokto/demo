@@ -1,0 +1,21 @@
+version: 2
+updates:
+  - package-ecosystem: gomod
+    directory: /apps
+    schedule:
+      interval: weekly
+    groups:
+      go:
+        patterns: ["*"]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]
+    ignore:
+      # demo.yml pins vhs v0.12.1; vhs-action v3 needs vhs v2.
+      - dependency-name: charmbracelet/vhs-action
+        update-types: ["version-update:semver-major"]
