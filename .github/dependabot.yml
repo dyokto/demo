@@ -20,3 +20,11 @@ updates:
       # demo.yml pins vhs v0.12.1; vhs-action v3 needs vhs v2.
       - dependency-name: charmbracelet/vhs-action
         update-types: ["version-update:semver-major"]
+
+  - package-ecosystem: docker-compose
+    directory: /
+    schedule:
+      interval: weekly
+    ignore:
+      # Built locally from images/Dockerfile.
+      - dependency-name: "dyokto-demo/*"
