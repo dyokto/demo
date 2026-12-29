@@ -1,3 +1,5 @@
+<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/demo.png" width="96" alt="">
+
 # dyokto demo
 
 One request through five [dyokto](https://github.com/dyokto) projects: [omega](https://github.com/dyokto/omega) issues every identity and makes every decision, [portero](https://github.com/dyokto/portero) and [visado](https://github.com/dyokto/visado) enforce those decisions in front of two agents, [laissez](https://github.com/dyokto/laissez) holds the credentials at the egress, and [mustbreak](https://github.com/dyokto/mustbreak) checks that the pieces refuse what the specs say they must refuse.
