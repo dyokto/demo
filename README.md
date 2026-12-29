@@ -78,21 +78,6 @@ Running the projects together showed these gaps. Some are fixed in a later relea
 - GitHub is a fake unless a real GitHub App is configured. With `DEMO_GITHUB_APP_ID`, `DEMO_GITHUB_APP_INSTALLATION_ID` and `DEMO_GITHUB_APP_PRIVATE_KEY_FILE` set, `make` adds [compose.github.yaml](compose.github.yaml): laissez mints real installation tokens and the coder's request reaches api.github.com. The key is mounted into laissez only. CI does this with the repository's secrets on pushes, the weekly run and pull requests from this repository, using an App installed on `dyokto/laissez` alone with read access to contents and metadata. Without them (fork pull requests, a local run) laissez signs App JWTs with a throwaway key and the fake does not check them. `make up` prints which one is running.
 - All keys are generated on the first run into the `material` volume and are readable by every container. `make down` deletes them.
 
-## Layout
-
-- [compose.yaml](compose.yaml): the services and the two networks (`pep` is internal: only Envoy, the PEPs and omega)
-- [compose.github.yaml](compose.github.yaml): laissez with a real GitHub App instead of the fake
-- [config/](config/): Envoy, portero, visado and laissez configuration
-- [policies/](policies/): the Cedar policies omega loads
-- [apps/](apps/): the planner, the coder, the fake GitHub, the pki job, the setup job and the bundles service (Go, standard library only)
-- [scripts/ask](scripts/ask): one request, one line per checkpoint
-- [scripts/omega](scripts/omega): GET a path on omega with the runner's certificate
-- [scripts/agent.sh](scripts/agent.sh): the three requests behind `make agent`
-- [scripts/demo.sh](scripts/demo.sh): the runner behind `make run`
-- [scripts/rotate.sh](scripts/rotate.sh): the CA rotation behind `make rotate`
-- [demo/](demo/): the terminal recording (`make demo-gif`, from the dyokto/.github demo kit)
-- [images/](images/): the Dockerfile and the pinned release list
-
 ## License
 
 [Apache-2.0](LICENSE).
