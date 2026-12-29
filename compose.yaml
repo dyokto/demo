@@ -105,7 +105,7 @@ services:
 
   # ---- enforcement --------------------------------------------------------------
   envoy:
-    image: envoyproxy/envoy:v1.34.1@sha256:007da57c2c328a90bd4e6d99b70bd899132f1b4a9426ccafe25437cf84a60c14
+    image: envoyproxy/envoy:v1.40.2@sha256:8de97e654644827d62afdbf7e1d3dc9fee01a8690d410dd1c63a30dc6b6cecbb
     command: [-c, /etc/envoy/envoy.yaml, --log-level, warn]
     environment:
       ENVOY_UID: "0"   # the mesh listener binds :80
