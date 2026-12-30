@@ -47,11 +47,11 @@ alice asks the planner for three things. The planner calls the coder through vis
 
 | Project | Version | Role here |
 | --- | --- | --- |
-| omega | v0.17.0, built from the tag | SPIFFE issuer for alice, bob, the planner and the coder, with `--require-auth`: every PDP, issuance and audit call comes over mTLS and is bound to the caller's SPIFFE ID; SPIFFE bundle endpoint, which needs no client certificate (`--client-cert-optional`); RFC 8693 token exchange that turns alice's token into one the planner holds for her; AuthZEN 1.0 PDP with the Cedar policies in [policies/](policies/); hash-chained audit log of every decision |
-| portero | v0.1.1, release binary | Envoy ext_authz at the edge: verifies the person's JWT-SVID against omega's JWKS and asks omega over mTLS |
-| visado | v0.6.1, release binary | Envoy ext_authz between agents: verifies the planner's DPoP-bound delegated token against omega's JWKS, which it fetches from omega over mTLS every 10 seconds, and its RFC 8693 `act` chain, asks omega over mTLS, and passes a Transaction Token (draft-ietf-oauth-transaction-tokens-11) for alice to the coder |
-| laissez | v0.3.0, release binary | The coder's egress: authenticates it by its omega X.509-SVID, asks omega over mTLS whether it may connect, and attaches a GitHub token it mints for that SVID. Re-reads omega's trust bundle, which the bundles service keeps current from omega's bundle endpoint |
-| mustbreak | v0.1.3, release binary | Negative tests against omega's PDP and against the edge |
+| omega | v0.19.1, built from the tag | SPIFFE issuer for alice, bob, the planner and the coder, with `--require-auth`: every PDP, issuance and audit call comes over mTLS and is bound to the caller's SPIFFE ID; SPIFFE bundle endpoint, which needs no client certificate (`--client-cert-optional`); RFC 8693 token exchange that turns alice's token into one the planner holds for her; AuthZEN 1.0 PDP with the Cedar policies in [policies/](policies/); hash-chained audit log of every decision |
+| portero | v1.0.0, release binary | Envoy ext_authz at the edge: verifies the person's JWT-SVID against omega's JWKS, which it fetches over mTLS every 10 seconds, and asks the PDP that omega's AuthZEN metadata names |
+| visado | v0.6.2, release binary | Envoy ext_authz between agents: verifies the planner's DPoP-bound delegated token against omega's JWKS, which it fetches from omega over mTLS every 10 seconds, and its RFC 8693 `act` chain, asks omega over mTLS, and passes a Transaction Token (draft-ietf-oauth-transaction-tokens-11) for alice to the coder |
+| laissez | v0.3.3, release binary | The coder's egress: authenticates it by its omega X.509-SVID, asks omega over mTLS whether it may connect, and attaches a GitHub token it mints for that SVID. Re-reads omega's trust bundle, which the bundles service keeps current from omega's bundle endpoint |
+| mustbreak | v0.3.0, release binary | Negative tests against omega's PDP and against the edge |
 
 The release binaries are pinned by version and SHA-256 per architecture in [images/releases.txt](images/releases.txt). Base images are pinned by digest.
 
@@ -61,12 +61,8 @@ The release binaries are pinned by version and SHA-256 per architecture in [imag
 
 ## What is not connected yet
 
-Running the projects together showed these gaps. Some are fixed in a later release than the demo pins.
-
-- omega agents cannot hand out workload SVIDs under `--require-auth`. omega lets a caller get SVIDs only for its own SPIFFE ID, and an agent asking for a workload it attested is not that. So the planner and the coder start from certificates the pki job writes and renew them at omega themselves, instead of using the SPIFFE Workload API. omega v0.18.0 fixes this with `--agent-scope` ([dyokto/omega#277](https://github.com/dyokto/omega/issues/277)); the demo still pins v0.17.0.
-- portero reads omega's JWKS once. The setup job writes it to a file at startup, so after an omega key rotation portero refuses new tokens until it is restarted. portero v0.1.1 can fetch a JWKS by URL, but has no setting for the CA that signed omega's server certificate. portero v0.2.0 adds one, with a refresh in the background ([dyokto/portero#37](https://github.com/dyokto/portero/pull/37)); the demo still pins v0.1.1.
-- omega's own TLS does not follow its CA rotation. omega's server certificate comes from the pki job, and `--client-ca` is a file read at startup. So after `omega ca activate`, a workload that renews its SVID from the new CA cannot call omega with it until omega is restarted with a new `--client-ca`, and `omega ca retire` would leave omega serving a certificate from a CA its own bundle no longer has, which the bundles service would then refuse. `make rotate` stops after the activation.
-- portero does not use omega's AuthZEN discovery yet. Every container reaches omega at its issuer URL, `https://omega.omega.local`, which omega's `/.well-known/authzen-configuration` names as the PDP, as AuthZEN 1.0 §9.2.3 requires. But portero v0.1.1 fetches that document without the CA in `pdp.ca_file`, so the handshake fails, and it runs with `discovery = false`. portero v0.2.0 fixes that too.
+- The planner and the coder start from certificates the pki job writes and renew them at omega themselves, instead of getting them from an omega agent over the SPIFFE Workload API. omega can do this under `--require-auth` since v0.18.0 (`--agent-scope`); the demo does not run an agent yet.
+- omega's server certificate does not follow its CA rotation. It comes from the pki job, so `omega ca retire` would leave omega serving a certificate from a CA its own bundle no longer has, which the bundles service would then refuse. `make rotate` stops after the activation.
 - The two PEPs name things differently. portero sends `Spiffe::"<id>"` and `route::"<template>"`, visado sends `client::"<id>"` and `http_resource::"<url>"`. One Cedar policy set has to speak both, and only `Spiffe` principals get omega's domain membership.
 
 ## Shortcuts

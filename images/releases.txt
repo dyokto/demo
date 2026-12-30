@@ -1,11 +1,11 @@
 # name arch url sha256
 # Digests are the ones GitHub records for each release asset
 # (gh api repos/dyokto/<repo>/releases/tags/<tag> -q '.assets[].digest').
-portero amd64 https://github.com/dyokto/portero/releases/download/v0.1.1/portero-v0.1.1-x86_64-unknown-linux-gnu.tar.gz de3f6707fe10827eef594d85e677260ec1aee1404d0d37049c535047c1d7e94f
-portero arm64 https://github.com/dyokto/portero/releases/download/v0.1.1/portero-v0.1.1-aarch64-unknown-linux-gnu.tar.gz 1c7a4da44c5058fd58229c93772f950a2485eff9430e2d146769e42caf38e65d
-visado amd64 https://github.com/dyokto/visado/releases/download/v0.6.1/visado-v0.6.1-x86_64-unknown-linux-gnu.tar.gz 6b1e974262a4e1d73d19afb77a564a45ed06eaed8a6e814af3734716f5030b8d
-visado arm64 https://github.com/dyokto/visado/releases/download/v0.6.1/visado-v0.6.1-aarch64-unknown-linux-gnu.tar.gz 373faa963f9c0fd2aab5d0bf01081c76c40a452eef2dba6143a84b588c43d472
-laissez amd64 https://github.com/dyokto/laissez/releases/download/v0.3.0/laissez-0.3.0-linux-amd64.tar.gz 60131b67e949368aa92e605628b98218f6a9291a0c0d4d5354e6eb5aa863fd37
-laissez arm64 https://github.com/dyokto/laissez/releases/download/v0.3.0/laissez-0.3.0-linux-arm64.tar.gz a954c850343c8cf3954e98013a1a6b55d4f1dc1af17ac0bb2c17c933996d3560
-mustbreak amd64 https://github.com/dyokto/mustbreak/releases/download/v0.1.3/mustbreak-0.1.3-linux-amd64.tar.gz e39ef468a2f6a58ce77631a491223630b34768ba4f095c1a97e3229bb6b3749e
-mustbreak arm64 https://github.com/dyokto/mustbreak/releases/download/v0.1.3/mustbreak-0.1.3-linux-arm64.tar.gz caddd1ed9b3e7fd7171f64b1fc2d38e6cf85be81a9231386f45a124d8b628624
+portero amd64 https://github.com/dyokto/portero/releases/download/v1.0.0/portero-v1.0.0-x86_64-unknown-linux-gnu.tar.gz 623a64362d75ae5d83bf22546a021472843c3682ecaddbb66cc7ef8e8eb1faad
+portero arm64 https://github.com/dyokto/portero/releases/download/v1.0.0/portero-v1.0.0-aarch64-unknown-linux-gnu.tar.gz a8dd751664016f1f2c2146d547de4fb2739b36fcc2676e180bda756e93223a0e
+visado amd64 https://github.com/dyokto/visado/releases/download/v0.6.2/visado-v0.6.2-x86_64-unknown-linux-gnu.tar.gz 01279111898f96c25dc804058b245c4e3c2106e0552e360a7d6a3a78abcc5150
+visado arm64 https://github.com/dyokto/visado/releases/download/v0.6.2/visado-v0.6.2-aarch64-unknown-linux-gnu.tar.gz 348f665801e27e0cec1a8eb2e7396030a58d2af9ad78a9d6153608bc944e5010
+laissez amd64 https://github.com/dyokto/laissez/releases/download/v0.3.3/laissez-0.3.3-linux-amd64.tar.gz e628d39213a1bb490a0c621d064f0a8ba4ac8fcaac80b6db4133365312f7d2d6
+laissez arm64 https://github.com/dyokto/laissez/releases/download/v0.3.3/laissez-0.3.3-linux-arm64.tar.gz c70afe82c16fdf4dafe48732dc5e19e0e402bf01b95d6886f77b6c210e030fb4
+mustbreak amd64 https://github.com/dyokto/mustbreak/releases/download/v0.3.0/mustbreak-0.3.0-linux-amd64.tar.gz a94c49fe5d71d19af398ae4a91c8151be9987b813cc391f3a37468bb3508fd15
+mustbreak arm64 https://github.com/dyokto/mustbreak/releases/download/v0.3.0/mustbreak-0.3.0-linux-arm64.tar.gz 943c01b223b566fb32116547dcf0b2b2283aa064026eeda7005acee547eee70e

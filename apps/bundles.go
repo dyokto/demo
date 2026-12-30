@@ -20,7 +20,7 @@ import (
 )
 
 // Files the bundle endpoint client writes into the material volume. laissez
-// re-reads both (laissez v0.3.0, [[trust_domain]]).
+// re-reads both (laissez v0.3.3, [[trust_domain]]).
 const (
 	spiffeBundleFile = "spiffe-bundle.json"
 	x509BundleFile   = "omega-x509-bundle.pem"

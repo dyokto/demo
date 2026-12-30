@@ -27,8 +27,8 @@ import (
 //   - omega's trust bundles, once omega is up: spiffe-bundle.json (SPIFFE
 //     Trust Domain and Bundle format) and omega-x509-bundle.pem from omega's
 //     SPIFFE bundle endpoint, for laissez, which the bundles service then
-//     keeps current; omega-jwks.json (RFC 7517) from /v1/jwt/bundle, for
-//     portero and visado, which read it once;
+//     keeps current; omega-jwks.json (RFC 7517) from /v1/jwt/bundle,
+//     for scripts/rotate.sh, which compares it with the keys after a rotation;
 //   - a throwaway demo CA with server certificates for laissez's proxy
 //     listener and for the fake GitHub;
 //   - a GitHub App private key for laissez to sign App JWTs with;

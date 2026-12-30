@@ -9,8 +9,8 @@
 #   2. `omega ca activate`, SIGHUP: omega signs with the new CA.
 #   3. The coder renews its X.509-SVID, now signed by the new CA, and calls
 #      GitHub through laissez with it (`demoapp rotation-check`).
-#   4. alice's request, with a token from the new CA, goes from the planner
-#      through visado, which fetched omega's JWKS with the new key in step 1.
+#   4. alice's request, with a token from the new CA, goes through
+#      portero and visado, which fetched omega's JWKS with the new key.
 #
 # Runs on the host after `make up`. Needs docker compose.
 set -euo pipefail
@@ -81,9 +81,7 @@ dc run --rm --no-deps -T coder rotation-check 2>&1 | sed 's/^/   /' ||
   fail "laissez was restarted"
 note "laissez was not restarted (started at $started)"
 
-step "4. alice's request goes through visado with a token from the new CA"
-# Straight to the planner, not through portero, so that only visado's copy of
-# omega's JWKS decides.
+step "4. alice's request goes through portero and visado with a token from the new CA"
 token=$(dc exec -T planner demoapp token alice)
 kid=$(jq -Rr 'split(".")[0] | gsub("-"; "+") | gsub("_"; "/") | @base64d | fromjson | .kid' <<<"$token")
 # shellcheck disable=SC2016 # $kid is a jq variable
@@ -93,7 +91,7 @@ if dc run --rm --no-deps -T --entrypoint jq runner -e --arg kid "$kid" \
 fi
 note "alice's token is signed with kid $kid, which was not in omega's JWKS at startup"
 out=$(dc run --rm --no-deps -T --entrypoint curl runner -sS \
-  -H "Authorization: Bearer $token" http://planner:8080/github/dyokto/laissez)
+  -H "Authorization: Bearer $token" http://envoy:8000/github/dyokto/laissez)
 status=$(jq -r '.coder_status' <<<"$out")
 if [[ $status != 200 ]] || jq -e 'has("denied_by")' <<<"$out" >/dev/null; then
   fail "visado refused the planner's delegated token: $(jq -c '{coder_status, denied_by, coder}' <<<"$out")"
