@@ -1,4 +1,4 @@
-<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/demo.png" width="96" alt="">
+<img src="https://raw.githubusercontent.com/dyokto/.github/main/assets/projects/demo.png" alt="" width="150" align="right">
 
 # dyokto demo
 
