@@ -117,7 +117,7 @@ make rotate
    laissez accepted it: GET https://api.github.com/repos/dyokto/laissez -> 200, GitHub saw "Bearer ghs_minted_by_laissez_for_coder"
    laissez was not restarted (started at ...)
 
-== 4. alice's request goes through visado with a token from the new CA
+== 4. alice's request goes through portero and visado with a token from the new CA
    alice's token is signed with kid ..., which was not in omega's JWKS at startup
    visado vouched for spiffe://omega.local/agents/planner acting for spiffe://omega.local/humans/alice; the coder answered 200
    visado was not restarted (started at ...)
@@ -125,7 +125,7 @@ make rotate
 
 [scripts/rotate.sh](../scripts/rotate.sh) runs omega's three-step CA rotation (omega ADR 0019) up to the second step. `omega ca prepare` and a SIGHUP put the next CA in omega's bundle with a higher `spiffe_sequence`. The bundles service ([apps/bundles.go](../apps/bundles.go)) fetches the bundle from omega's SPIFFE bundle endpoint every `spiffe_refresh_hint` (10 seconds here), authenticating omega's server certificate as the X.509-SVID `spiffe://omega.local/omega` against the last bundle it fetched (SPIFFE Federation §5.2.2, `https_spiffe`). It refuses a bundle whose `spiffe_sequence` is not above the one it has, and replaces `spiffe-bundle.json` and `omega-x509-bundle.pem` with a rename, which laissez re-reads at the same interval. After `omega ca activate` the coder gets an SVID from the new CA, and laissez takes it without a restart. With the bundles service stopped and the same steps run by hand, laissez refuses that SVID in the handshake (`X509-SVID chain: x509: certificate signed by unknown authority`).
 
-visado fetches omega's JWKS (`GET /v1/jwt/bundle`) every 10 seconds over mTLS, so the next CA's key is in it after the prepare step. After the activation, alice's token from the new CA goes straight to the planner, and visado accepts the delegated token omega signs with that key, without a restart. With visado on the JWKS file the setup job wrote at startup (`jwks_file`), the same step gets 401 from visado. portero still reads omega's JWKS once (see [the gaps](../README.md#what-is-not-connected-yet)), so the request skips it, and `make demo` rotates last.
+portero and visado fetch omega's JWKS (`GET /v1/jwt/bundle`) every 10 seconds over mTLS, so the next CA's key is in it after the prepare step. After the activation, portero accepts alice's token from the new CA, and visado the delegated token omega signs with that key, without a restart. With visado on the JWKS file the setup job wrote at startup (`jwks_file`), the same step gets 401 from visado. `make demo` rotates last.
 
 ## 8. Stop
 

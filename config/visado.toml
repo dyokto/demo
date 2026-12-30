@@ -1,5 +1,5 @@
-# visado v0.6.1 in front of the coder (Envoy mesh listener, ext_authz gRPC).
-# Every key: https://github.com/dyokto/visado/blob/v0.6.1/docs/design.md
+# visado v0.6.2 in front of the coder (Envoy mesh listener, ext_authz gRPC).
+# Every key: https://github.com/dyokto/visado/blob/v0.6.2/docs/design.md
 
 trust_domain = "omega.local"
 grpc_listen = "0.0.0.0:9191"

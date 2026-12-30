@@ -18,7 +18,7 @@ x-apps: &apps
   image: dyokto-demo/apps:local
 
 x-omega-image: &omega-image
-  image: dyokto-demo/omega:v0.17.0
+  image: dyokto-demo/omega:v0.19.1
 
 services:
   # ---- identity and decisions -------------------------------------------------
@@ -34,9 +34,9 @@ services:
 
   omega:
     <<: *omega-image
-    # omega v0.17.0, built from its tag with omega's own Dockerfile.
+    # omega v0.19.1, built from its tag with omega's own Dockerfile.
     build:
-      context: https://github.com/dyokto/omega.git#ac1860165a1a0c34bceb332eaf684b38e445173f
+      context: https://github.com/dyokto/omega.git#e5d11c04d361aa85b130ee6aedd7fb96619e965f
     user: "0:0"
     command:
       - server
@@ -120,7 +120,7 @@ services:
 
   portero:
     build: { context: ., dockerfile: images/Dockerfile, target: portero }
-    image: dyokto-demo/portero:v0.1.1
+    image: dyokto-demo/portero:v1.0.0
     volumes:
       - ./config/portero.toml:/etc/portero/portero.toml:ro
       - material:/material:ro
@@ -130,7 +130,7 @@ services:
 
   visado:
     build: { context: ., dockerfile: images/Dockerfile, target: visado }
-    image: dyokto-demo/visado:v0.6.1
+    image: dyokto-demo/visado:v0.6.2
     volumes:
       - ./config/visado.toml:/etc/visado/visado.toml:ro
       - material:/material:ro
@@ -140,7 +140,7 @@ services:
 
   laissez:
     build: { context: ., dockerfile: images/Dockerfile, target: laissez }
-    image: dyokto-demo/laissez:v0.3.0
+    image: dyokto-demo/laissez:v0.3.3
     user: "0:0"   # writes its CA certificate to the laissez-ca volume
     volumes:
       - ./config/laissez.toml:/etc/laissez/laissez.toml:ro

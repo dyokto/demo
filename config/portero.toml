@@ -1,17 +1,14 @@
-# portero v0.1.1 in front of the planner (Envoy edge listener, ext_authz gRPC).
-# Every key: https://github.com/dyokto/portero/blob/v0.1.1/docs/configuration.md
+# portero v1.0.0 in front of the planner (Envoy edge listener, ext_authz gRPC).
+# Every key: https://github.com/dyokto/portero/blob/v1.0.0/docs/configuration.md
 
 [server]
 grpc_listen = "0.0.0.0:9191"
 http_listen = "0.0.0.0:8080"
 
 [pdp]
-# omega's issuer URL, which its AuthZEN metadata names as the PDP.
+# omega's issuer URL. portero reads the evaluation endpoint from its AuthZEN
+# metadata (/.well-known/authzen-configuration).
 url = "https://omega.omega.local"
-# portero v0.1.1 fetches /.well-known/authzen-configuration without the CA
-# in ca_file, so the handshake fails and it would fall back to the default
-# path anyway. Fixed in dyokto/portero#37.
-discovery = false
 # omega runs with --require-auth: portero presents its certificate from the
 # pki job and trusts omega's CA.
 ca_file = "/material/omega-ca.pem"
@@ -24,8 +21,14 @@ on_error = 503
 mode = "jwt"
 issuer = "https://omega.omega.local"
 audiences = ["http://planner.omega.local"]
-# Written by the setup job from omega's /v1/jwt/bundle, read at startup.
-jwks_file = "/material/omega-jwks.json"
+# Fetched every 10 seconds, so a key omega adds when it prepares a new CA is
+# trusted without a restart.
+jwks_url = "https://omega.omega.local/v1/jwt/bundle"
+jwks_refresh_s = 10
+jwks_min_refetch_s = 5
+jwks_ca_file = "/material/omega-ca.pem"
+jwks_client_cert_file = "/material/portero.pem"
+jwks_client_key_file = "/material/portero-key.pem"
 algorithms = ["ES256"]
 # omega files a Spiffe principal under its Domain tree, so policies can say
 # `principal in Domain::"humans"`.
